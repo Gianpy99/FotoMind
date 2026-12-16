@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FotoMind — Project Documentation</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #081426;
+      --nav: #0d1b2a;
+      --surface: #12243a;
+      --surface-hover: #19324d;
+      --border: #274663;
+      --text: #f7f9fc;
+      --text-2: #d8e1ea;
+      --muted: #9aaabd;
+      --accent: #f28c28;
+      --accent-soft: rgba(242, 140, 40, 0.14);
+      --on-accent: #081426;
+      --success: #38b781;
+      --success-soft: rgba(56, 183, 129, 0.15);
+      --warning: #e8b04b;
+      --warning-soft: rgba(232, 176, 75, 0.15);
+      --info: #62a9e8;
+      --info-soft: rgba(98, 169, 232, 0.14);
+      --code-bg: #0a182b;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f3f6fa;
+      --nav: #10243b;
+      --surface: #ffffff;
+      --surface-hover: #e9eff5;
+      --border: #d5dee8;
+      --text: #142235;
+      --text-2: #33465b;
+      --muted: #5c6b7d;
+      --accent: #d96f12;
+      --accent-soft: rgba(217, 111, 18, 0.12);
+      --on-accent: #ffffff;
+      --success: #1f8a5b;
+      --success-soft: rgba(31, 138, 91, 0.12);
+      --warning: #b57b14;
+      --warning-soft: rgba(181, 123, 20, 0.12);
+      --info: #256eb0;
+      --info-soft: rgba(37, 110, 176, 0.12);
+      --code-bg: #edf2f7;
+      --shadow: 0 8px 24px rgba(16, 36, 59, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    code, pre {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+
+    code {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+
+    pre code {
+      background: none;
+      border: 0;
+      padding: 0;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--nav);
+      color: #d8e1ea;
+      border-right: 1px solid #274663;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #274663;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #f28c28, #d96f12);
+      color: #081426;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      color: #f7f9fc;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: #9aaabd;
+    }
+
+    .nav-group-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9aaabd;
+      margin: 8px 8px 4px;
+    }
+
+    .nav-links {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-links a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 6px;
+      color: #d8e1ea;
+      font-size: 13px;
+      text-decoration: none;
+      transition: background 0.12s ease;
+    }
+
+    .nav-links a:hover {
+      background: #19324d;
+      color: #f7f9fc;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid #274663;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .theme-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #274663;
+      background: #12243a;
+      color: #f7f9fc;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .theme-btn:hover { background: #19324d; }
+
+    /* Main content */
+    main {
+      padding: 36px 44px 72px;
+      max-width: 1120px;
+      width: 100%;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+      margin-bottom: 32px;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .hero h2 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 8px 0 18px;
+      color: var(--text-2);
+      max-width: 780px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    section {
+      margin-bottom: 42px;
+      scroll-margin-top: 20px;
+    }
+
+    section > h2 {
+      font-size: 20px;
+      margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h3 {
+      font-size: 15.5px;
+      margin: 20px 0 8px;
+      color: var(--text);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    .card h3 { margin-top: 0; }
+
+    .card ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--text-2);
+    }
+
+    .card li { margin-bottom: 5px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .pill-done { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+    .pill-partial { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+    .pill-todo { background: var(--info-soft); color: var(--info); border-color: var(--border); }
+    .pill-accent { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--code-bg);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    tr:last-child td { border-bottom: 0; }
+
+    .method {
+      display: inline-block;
+      min-width: 56px;
+      text-align: center;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .m-get { background: var(--info-soft); color: var(--info); }
+    .m-post { background: var(--success-soft); color: var(--success); }
+    .m-patch { background: var(--warning-soft); color: var(--warning); }
+    .m-put { background: var(--accent-soft); color: var(--accent); }
+    .m-delete { background: rgba(227, 107, 107, 0.16); color: #e36b6b; }
+
+    .diagram-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      overflow-x: auto;
+    }
+
+    .diagram-wrap svg {
+      width: 100%;
+      max-width: 960px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .filter-input {
+      width: 100%;
+      max-width: 340px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .timeline {
+      border-left: 2px solid var(--border);
+      margin-left: 8px;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tl-item {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+
+    .tl-item::before {
+      content: "";
+      position: absolute;
+      left: -25px;
+      top: 15px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--bg);
+    }
+
+    .tl-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .muted { color: var(--muted); }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      main { padding: 22px 18px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">F</div>
+        <div>
+          <h1>FotoMind</h1>
+          <span>Technical Documentation</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-group-title">Overview</div>
+        <ul class="nav-links">
+          <li><a href="#overview">Summary &amp; Status</a></li>
+          <li><a href="#architecture">Hybrid Architecture</a></li>
+          <li><a href="#features">Completed Features</a></li>
+        </ul>
+
+        <div class="nav-group-title">Deep Dive</div>
+        <ul class="nav-links">
+          <li><a href="#semantic-search">EPIC 5: Smart Search</a></li>
+          <li><a href="#database">Database &amp; Migrations</a></li>
+          <li><a href="#api">API Reference</a></li>
+          <li><a href="#worker">Windows PC Worker</a></li>
+          <li><a href="#desktop">Tauri Desktop App</a></li>
+        </ul>
+
+        <div class="nav-group-title">Delivery</div>
+        <ul class="nav-links">
+          <li><a href="#commits">Commit History</a></li>
+          <li><a href="#roadmap">Roadmap (EPIC 0–9)</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-foot">
+        <button type="button" class="theme-btn" id="themeToggle">Switch to light theme</button>
+        <div style="font-size:11.5px;color:#9aaabd;">
+          Prod: <a href="https://photos.borrellofamily.co.uk" target="_blank" rel="noreferrer">photos.borrellofamily.co.uk</a>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <!-- HERO -->
+      <div class="hero" id="overview">
+        <div class="hero-top">
+          <h2>FotoMind — Work Completed So Far</h2>
+          <span class="pill pill-done">Live in Production · Jenkins #10</span>
+        </div>
+        <p>
+          <strong>FotoMind</strong> is a local-first personal photo &amp; video library built on the
+          <strong>Family Portal hybrid topology</strong>: a lightweight FastAPI + React container on
+          the Raspberry Pi (backed by native PostgreSQL 15) paired with a heavy-work Windows PC
+          worker next to your photo drives and GPU. <strong>Originals are strictly read-only</strong>
+          and never leave the PC (ADR-0007).
+        </p>
+        <div class="kpis">
+          <div class="kpi">
+            <div class="kpi-label">Epics Completed</div>
+            <div class="kpi-value">EPIC 1 – 5</div>
+            <div class="kpi-sub">Foundation → Semantic Search</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Migrations</div>
+            <div class="kpi-value">0001 → 0006</div>
+            <div class="kpi-sub">PostgreSQL 15 (Pi `:5432`)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Automated Tests</div>
+            <div class="kpi-value">112 passing</div>
+            <div class="kpi-sub">83 backend · 29 frontend</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Clients</div>
+            <div class="kpi-value">Web + Desktop</div>
+            <div class="kpi-sub">React 19 · Tauri 2 (NSIS)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARCHITECTURE -->
+      <section id="architecture">
+        <h2>Hybrid Architecture</h2>
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 920 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FotoMind hybrid architecture diagram">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f28c28" />
+              </marker>
+            </defs>
+
+            <!-- Clients -->
+            <rect x="16" y="24" width="210" height="122" rx="10" fill="#12243a" stroke="#274663" stroke-width="1.5" />
+            <text x="32" y="50" fill="#f28c28" font-size="12" font-weight="700">CLIENTS (PHONE &amp; PC)</text>
+            <text x="32" y="74" fill="#f7f9fc" font-size="13">• Mobile / Web Browser</text>
+            <text x="32" y="96" fill="#f7f9fc" font-size="13">• Tauri 2 Desktop App</text>
+            <text x="32" y="120" fill="#9aaabd" font-size="11.5">photos.borrellofamily.co.uk</text>
+
+            <!-- Pi Box -->
+            <rect x="290" y="16" width="320" height="295" rx="12" fill="#0d1b2a" stroke="#f28c28" stroke-width="1.5" />
+            <text x="308" y="42" fill="#f28c28" font-size="12" font-weight="700">RASPBERRY PI (192.168.1.129 · 8 GB RAM)</text>
+
+            <rect x="308" y="58" width="284" height="52" rx="8" fill="#12243a" stroke="#274663" />
+            <text x="322" y="80" fill="#f7f9fc" font-size="13" font-weight="600">Caddy Reverse Proxy (app_portal)</text>
+            <text x="322" y="98" fill="#9aaabd" font-size="11.5">HTTPS · Basic Auth → Remote-User header</text>
+
+            <rect x="308" y="126" width="284" height="92" rx="8" fill="#12243a" stroke="#274663" />
+            <text x="322" y="148" fill="#f7f9fc" font-size="13" font-weight="600">FotoMind Container (127.0.0.1:8097)</text>
+            <text x="322" y="168" fill="#d8e1ea" font-size="11.5">• FastAPI /api/v1 + built React SPA</text>
+            <text x="322" y="185" fill="#d8e1ea" font-size="11.5">• SigLIP 2 ONNX text encoder + NumPy search</text>
+            <text x="322" y="202" fill="#9aaabd" font-size="11">Volume /app/data: thumbs, previews, models</text>
+
+            <rect x="308" y="234" width="284" height="60" rx="8" fill="#12243a" stroke="#274663" />
+            <text x="322" y="256" fill="#f7f9fc" font-size="13" font-weight="600">Native PostgreSQL 15 (:5432)</text>
+            <text x="322" y="276" fill="#9aaabd" font-size="11.5">DB: fotomind · pg_trgm · BYTEA vectors</text>
+
+            <!-- Windows PC -->
+            <rect x="674" y="24" width="230" height="287" rx="10" fill="#12243a" stroke="#274663" stroke-width="1.5" />
+            <text x="690" y="50" fill="#f28c28" font-size="12" font-weight="700">WINDOWS PC WORKER</text>
+            <text x="690" y="70" fill="#9aaabd" font-size="11">i7-14700KF · 64 GB · GTX 1660 SUPER</text>
+
+            <rect x="690" y="86" width="198" height="104" rx="8" fill="#0d1b2a" stroke="#274663" />
+            <text x="702" y="108" fill="#f7f9fc" font-size="12.5" font-weight="600">FotoMindWorker (Task Sched.)</text>
+            <text x="702" y="128" fill="#d8e1ea" font-size="11.5">• Incremental scan + SHA-256</text>
+            <text x="702" y="146" fill="#d8e1ea" font-size="11.5">• EXIF / GPS / Video metadata</text>
+            <text x="702" y="164" fill="#d8e1ea" font-size="11.5">• 512px thumb + 1600px preview</text>
+            <text x="702" y="182" fill="#d8e1ea" font-size="11.5">• SigLIP 2 image embeddings</text>
+
+            <rect x="690" y="212" width="198" height="82" rx="8" fill="#0d1b2a" stroke="#38b781" />
+            <text x="702" y="234" fill="#38b781" font-size="12" font-weight="700">PHOTO DRIVES (READ-ONLY)</text>
+            <text x="702" y="254" fill="#d8e1ea" font-size="11.5">JPG · PNG · TIFF · CR2/CR3/ARW</text>
+            <text x="702" y="272" fill="#d8e1ea" font-size="11.5">MP4 · MOV (never modified)</text>
+
+            <!-- Arrows -->
+            <line x1="226" y1="84" x2="302" y2="84" stroke="#f28c28" stroke-width="2" marker-end="url(#arrow)" />
+            <text x="234" y="75" fill="#9aaabd" font-size="10.5">HTTPS</text>
+
+            <line x1="450" y1="110" x2="450" y2="122" stroke="#f28c28" stroke-width="2" marker-end="url(#arrow)" />
+            <line x1="450" y1="218" x2="450" y2="230" stroke="#f28c28" stroke-width="2" marker-end="url(#arrow)" />
+
+            <line x1="674" y1="154" x2="598" y2="154" stroke="#f28c28" stroke-width="2" marker-end="url(#arrow)" />
+            <text x="615" y="144" fill="#9aaabd" font-size="10">HTTPS + Token</text>
+            <line x1="789" y1="190" x2="789" y2="208" stroke="#38b781" stroke-width="2" marker-end="url(#arrow)" />
+          </svg>
+        </div>
+
+        <div class="grid-3" style="margin-top:16px;">
+          <div class="card">
+            <h3>Works when PC is off</h3>
+            <p class="muted" style="margin:0;">
+              Browsing, filtering, map, metadata edits, albums, and <strong>Smart search</strong>
+              all run on the Raspberry Pi. Your PC only needs to be on for scanning new folders or
+              indexing new photos.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Immutable Originals</h3>
+            <p class="muted" style="margin:0;">
+              Per ADR-0007, original photos and videos are opened read-only on the PC. Ratings,
+              tags, albums, and metadata edits live exclusively in PostgreSQL and survive rescans.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Automated CI/CD</h3>
+            <p class="muted" style="margin:0;">
+              Every push to <code>main</code> triggers Jenkins on the Pi. The multi-stage
+              <code>Dockerfile</code> gates deployment on frontend typecheck/lint/tests + backend
+              ruff/pytest before restarting the container.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMPLETED FEATURES -->
+      <section id="features">
+        <h2>Completed Features (EPIC 1 – 5)</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Storage, Scanning &amp; Deduplication <span class="pill pill-done">EPIC 3</span></h3>
+            <ul>
+              <li>Register and relocate storage roots with Windows volume serial tracking (<code>roots add</code> / <code>roots move</code>).</li>
+              <li>Incremental scanning by <code>size + mtime</code> for JPEG, PNG, 16-bit TIFF, CR2, CR3, ARW, MP4, MOV.</li>
+              <li>SHA-256 content deduplication and <strong>same-folder RAW+JPEG pairing</strong> (<code>RAW+JPG</code> badge, both originals listed).</li>
+              <li>Per-root exclusion rules editable in UI (pruned from catalogue without touching originals).</li>
+              <li>Distinguishes <code>offline</code> (unplugged drive) from <code>missing</code> (deleted file).</li>
+              <li>Restartable job queue with PostgreSQL <code>SKIP LOCKED</code>, heartbeats, cancellation, and 15-min stale reclaim.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>Library UI &amp; Nested Timeline <span class="pill pill-done">EPIC 4</span></h3>
+            <ul>
+              <li>Design System v1.0 app shell: dark/light theme, docked inspector, thumbnail density slider, keyboard shortcuts (<code>←</code>/<code>→</code>, <code>0–5</code> rate, <code>Ctrl+K</code> search).</li>
+              <li><strong>Nested collapsible timeline:</strong> <code>Year › Month › (ISO Calendar Week or Day)</code>, remembered per device.</li>
+              <li><strong>Select-all at every level</strong> (year, month, CW, day) with indeterminate state and automatic pagination for sections spanning multiple pages.</li>
+              <li><strong>512 px</strong> grid thumbnails + <strong>1600 px</strong> viewer previews.</li>
+              <li>Ratings (0–5), case-insensitive tags, manual albums (with covers), and rich filter bar.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>Map &amp; Bulk Metadata Editing <span class="pill pill-done">EPIC 4.11–4.12</span></h3>
+            <ul>
+              <li>OpenStreetMap map with clustered photo pins and an "in this area" strip, honouring active search/filters.</li>
+              <li>Location precedence: manual edit → file GPS (EXIF GPS / video ISO 6709) → confirmed place tag.</li>
+              <li>Offline GeoNames gazetteer bundled at <code>backend/fotomind/modules/places/data/places.tsv.gz</code> with one-time tag confirmation.</li>
+              <li>Single &amp; bulk <strong>Edit info</strong>: title, description, set or shift capture date (camera clock fix), location picker/clear, camera/lens, with "edited" badges and per-field revert to file values.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>Multilingual Semantic &amp; AI Search <span class="pill pill-done">EPIC 5</span></h3>
+            <ul>
+              <li>Hybrid search blending <code>pg_trgm</code> keyword/tag/place matching with <strong>SigLIP 2 ONNX</strong> visual-semantic similarity.</li>
+              <li>Natively multilingual (<strong>Italian + English</strong>, e.g. <em>"bimbo che ride"</em> or <em>"sunset at the beach"</em>).</li>
+              <li>Portable 768-dim <code>float32</code> vectors stored as PostgreSQL <code>BYTEA</code> (3 KB/photo, no <code>pgvector</code> needed).</li>
+              <li>Opt-in OpenAI-compatible / Ollama query parser (ADR-0005, disabled by default) that turns natural language into structured filters + visual prompt.</li>
+              <li><strong>Sources &amp; jobs</strong> index status card with <em>Index now</em> and <em>Re-index all</em>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEMANTIC SEARCH DEEP DIVE -->
+      <section id="semantic-search">
+        <h2>EPIC 5 Deep Dive: Smart Search</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Model &amp; Benchmarks</h3>
+            <ul>
+              <li><strong>Model:</strong> <code>onnx-community/siglip2-base-patch16-224-ONNX</code> (INT8 vision + INT8 text, 768 dimensions).</li>
+              <li><strong>PC indexing speed:</strong> ~91 ms / image (~11 photos/sec on CPU, embedding directly from 512 px thumbnails so RAWs and videos index instantly).</li>
+              <li><strong>Query speed:</strong> ~53 ms text encode on PC (~80–150 ms on Pi) + ~20 ms NumPy cosine ranking.</li>
+              <li><strong>Multilingual check:</strong> Blue image scored <code>0.1073</code> for <em>"blue sky"</em>, <code>0.1046</code> for <em>"cielo blu"</em>, and <code>0.0483</code> for <em>"auto rossa"</em> (filtered below <code>0.05</code>).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Opt-in AI Query Parser (ADR-0005)</h3>
+            <p class="muted" style="margin-top:0;">
+              Disabled by default. Enable by setting these environment variables on the API:
+            </p>
+            <pre><code>AI_QUERY_API_URL=http://192.168.1.x:11434/v1   # Ollama or https://api.openai.com/v1
+AI_QUERY_MODEL=qwen2.5                         # or gpt-4o-mini
+AI_QUERY_API_KEY=...                           # optional for local Ollama</code></pre>
+            <p class="muted" style="margin:0;font-size:12.5px;">
+              Only the search text is sent — never photos or file paths. If unreachable, search
+              gracefully falls back to local SigLIP 2 + keyword matching.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- DATABASE -->
+      <section id="database">
+        <h2>Database Schema &amp; Migrations</h2>
+        <p class="muted">
+          PostgreSQL 15 native on the Raspberry Pi (<code>:5432</code>, database <code>fotomind</code>).
+          Alembic migrations run automatically and idempotently on container startup.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Migration</th>
+              <th>Tables / Columns Added</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>0001_baseline</code></td>
+              <td><code>pg_trgm</code> extension</td>
+              <td>Alembic baseline and trigram search support</td>
+            </tr>
+            <tr>
+              <td><code>0002_catalog</code></td>
+              <td><code>storage_root</code>, <code>media_asset</code>, <code>media_file</code>, <code>job</code></td>
+              <td>Core catalogue, multi-file assets, background job queue (ADR-0002)</td>
+            </tr>
+            <tr>
+              <td><code>0003_organise</code></td>
+              <td><code>tag</code>, <code>asset_tag</code>, <code>album</code>, <code>album_asset</code>, <code>exclude_patterns</code>, GIN trigram indexes</td>
+              <td>Ratings, tags, albums, root exclusions, fast <code>ILIKE</code> search</td>
+            </tr>
+            <tr>
+              <td><code>0004_location_metadata</code></td>
+              <td><code>title</code>, <code>description</code>, <code>latitude/longitude</code>, <code>location_source</code>, <code>place_name</code>, <code>edited_fields</code>, <code>file_values</code>, <code>extractor_version</code>, tag place columns</td>
+              <td>Map view, GeoNames place tags, non-destructive single &amp; bulk metadata edits</td>
+            </tr>
+            <tr>
+              <td><code>0005_preview_sha256</code></td>
+              <td><code>media_asset.preview_sha256</code></td>
+              <td>1600 px viewer preview cache validation</td>
+            </tr>
+            <tr>
+              <td><code>0006_semantic_search</code></td>
+              <td><code>asset_embedding(asset_id, model_id, dim, vector BYTEA, created_at)</code></td>
+              <td>Model-versioned portable vector embeddings without <code>pgvector</code> (ADR-0006)</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- API REFERENCE -->
+      <section id="api">
+        <h2>API Reference (<code>/api/v1</code>)</h2>
+        <input type="search" class="filter-input" id="apiFilter" placeholder="Filter endpoints (e.g. search, worker, album, map)…" aria-label="Filter API endpoints" />
+        <table id="apiTable">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Endpoint</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/health</code>, <code>/api/v1/health</code>, <code>/api/v1/system/status</code></td><td>Health probe (no auth) and system/DB status</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/me</code></td><td>Current portal user from Caddy <code>Remote-User</code></td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/assets</code></td><td>Keyset-paginated library with filters, search, and sort</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/assets/{id}</code></td><td>Full asset detail, files, albums, edited fields &amp; revert values</td></tr>
+            <tr><td><span class="method m-patch">PATCH</span></td><td><code>/api/v1/assets/{id}</code></td><td>Update rating, tags, or metadata (catalogue-only)</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/v1/assets/bulk</code></td><td>Bulk rating, tag add/remove, and metadata edits / date shifts</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/assets/{id}/thumbnail</code> &amp; <code>/preview</code></td><td>Immutable-cached 512 px thumbnail and 1600 px viewer preview</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/library/facets</code></td><td>Cameras, tags, years, media types, and located counts</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/search/status</code></td><td>Semantic index coverage, active model, AI parser status</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/v1/search/reindex</code></td><td>Queue an <code>embed_library</code> job (optional <code>force: true</code>)</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/search/semantic</code></td><td>Hybrid SigLIP 2 + keyword search with optional AI query parsing</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/map/assets</code></td><td>Located assets for the clustered map view</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/places/search</code> &amp; <code>/api/v1/places/tags</code></td><td>Offline GeoNames search and place-tag suggestions</td></tr>
+            <tr><td><span class="method m-put">PUT</span></td><td><code>/api/v1/places/tags</code></td><td>Confirm or dismiss a tag as a map place</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/albums</code> (<code>POST</code>, <code>PATCH</code>, <code>DELETE</code>)</td><td>Manage manual albums and bulk add/remove assets</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/storage-roots</code> &amp; <code>/api/v1/jobs</code></td><td>View roots, edit exclusions, trigger scans, cancel jobs</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/v1/worker/storage-roots/{id}/ingest</code></td><td>Worker batch ingest (dedupe + RAW/JPEG pairing)</td></tr>
+            <tr><td><span class="method m-put">PUT</span></td><td><code>/api/v1/worker/assets/{id}/thumbnail</code>, <code>/preview</code>, <code>/embedding</code></td><td>Worker uploads for 512 px thumb, 1600 px preview, and 768-d vector</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/v1/worker/embeddings/pending</code></td><td>Assets awaiting semantic embeddings for the active model</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/v1/worker/jobs/claim</code>, <code>/progress</code>, <code>/complete</code></td><td>Worker job lifecycle (<code>scan_root</code> &amp; <code>embed_library</code>)</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- WINDOWS WORKER -->
+      <section id="worker">
+        <h2>Windows PC Worker &amp; Autostart</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h3>CLI Commands</h3>
+            <pre><code>.\.venv\Scripts\fotomind-worker ping
+.\.venv\Scripts\fotomind-worker roots add "D:\Photos" --label Photos
+.\.venv\Scripts\fotomind-worker roots list
+.\.venv\Scripts\fotomind-worker roots move Photos "E:\Photos"
+.\.venv\Scripts\fotomind-worker scan
+.\.venv\Scripts\fotomind-worker embed          # or --force
+.\.venv\Scripts\fotomind-worker run            # long-running poller</code></pre>
+          </div>
+          <div class="card">
+            <h3>Task Scheduler Autostart</h3>
+            <p class="muted" style="margin-top:0;">
+              Installed on this PC as <code>FotoMindWorker</code> (runs quietly at logon, no admin
+              rights required, rotates <code>.data\worker.log</code> at 5 MB).
+            </p>
+            <pre><code>.\scripts\install-worker-autostart.ps1 -StartNow
+.\scripts\install-worker-autostart.ps1 -Status
+.\scripts\install-worker-autostart.ps1 -Uninstall</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- DESKTOP -->
+      <section id="desktop">
+        <h2>Tauri 2 Desktop App</h2>
+        <div class="card">
+          <p style="margin-top:0;">
+            Wraps the exact same React UI (<code>packages/ui</code>) in a native Windows WebView2
+            shell with Rust <code>1.100.1</code> and NSIS packaging.
+          </p>
+          <ul>
+            <li><strong>Build command:</strong> <code>npm run tauri -w @fotomind/desktop -- build</code></li>
+            <li><strong>Binary:</strong> <code>apps\desktop\src-tauri\target\release\fotomind-desktop.exe</code></li>
+            <li><strong>Installer:</strong> <code>apps\desktop\src-tauri\target\release\bundle\nsis\FotoMind_0.1.0_x64-setup.exe</code> (2.13 MiB)</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- COMMIT HISTORY -->
+      <section id="commits">
+        <h2>Delivery History (<code>main</code>)</h2>
+        <div class="timeline">
+          <div class="tl-item"><div class="tl-head"><code>2236805</code> Implement EPIC 5: multilingual semantic search (SigLIP 2 ONNX) &amp; opt-in AI query parser</div><div class="muted">Migration 0006, ONNX provider, NumPy ranking, worker embed job, Smart search UI · Jenkins #10</div></div>
+          <div class="tl-item"><div class="tl-head"><code>3bed9a6</code> Add RAW+JPEG pairing, 1600px viewer previews, worker autostart &amp; Tauri build</div><div class="muted">Migration 0005, paired badges, Task Scheduler scripts, Cargo.lock + NSIS build · Jenkins #9</div></div>
+          <div class="tl-item"><div class="tl-head"><code>ad79788</code> Nest the timeline as collapsible year › month › week/day sections</div><div class="muted">Select-all + auto-pagination at every hierarchy level · Jenkins #8</div></div>
+          <div class="tl-item"><div class="tl-head"><code>f09b685</code> Group the timeline by month, week (CW) or day with select-all per section</div><div class="muted">ISO 8601 calendar weeks + per-device preference · Jenkins #7</div></div>
+          <div class="tl-item"><div class="tl-head"><code>66ce26b</code> Map and bulk metadata editing</div><div class="muted">Migration 0004, Leaflet + Supercluster map, GeoNames place tags, single/bulk Edit info · Jenkins #6</div></div>
+          <div class="tl-item"><div class="tl-head"><code>15cac06</code> UI: adopt design system v1.0 app shell</div><div class="muted">Workspace tabs, sidebar, docked inspector, dark/light theme, responsive bottom sheet</div></div>
+          <div class="tl-item"><div class="tl-head"><code>e0018da</code> Organise library: ratings, tags, albums, search/filters, exclusions</div><div class="muted">Migration 0003, pg_trgm search, albums, exclusions, keyboard navigation</div></div>
+          <div class="tl-item"><div class="tl-head"><code>906ac83</code> First feature slice: catalogue, PC worker scan, library UI</div><div class="muted">Migration 0002, incremental scanner, EXIF/video extraction, thumbnails, job queue</div></div>
+          <div class="tl-item"><div class="tl-head"><code>91a7bee</code> Scaffold FotoMind MVP-0 (EPIC 1) on the Family Portal standard</div><div class="muted">Monorepo, FastAPI, React, OpenAPI TS client, Pi PostgreSQL, Jenkinsfile, Caddy onboarding</div></div>
+        </div>
+      </section>
+
+      <!-- ROADMAP -->
+      <section id="roadmap">
+        <h2>Roadmap (EPIC 0 – 9)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Epic</th>
+              <th>Scope</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>EPIC 0</strong></td><td>Hardware &amp; Pi environment, ADRs 0001–0007</td><td><span class="pill pill-done">Done</span></td></tr>
+            <tr><td><strong>EPIC 1</strong></td><td>Monorepo, FastAPI, React, Tauri desktop build, OpenAPI client, Jenkins CI/CD</td><td><span class="pill pill-done">Done</span></td></tr>
+            <tr><td><strong>EPIC 2</strong></td><td>Pi PostgreSQL 15 DB, Alembic migrations 0001–0006, worker auth</td><td><span class="pill pill-done">Done</span></td></tr>
+            <tr><td><strong>EPIC 3</strong></td><td>Storage roots, incremental scanner, SHA-256 dedupe, RAW+JPEG pairing, EXIF/GPS, 512px + 1600px previews</td><td><span class="pill pill-done">Done</span></td></tr>
+            <tr><td><strong>EPIC 4</strong></td><td>Design-system UI, nested Year›Month›CW/Day timeline, select-all, ratings/tags/albums, Map, bulk Edit info</td><td><span class="pill pill-done">Done</span></td></tr>
+            <tr><td><strong>EPIC 5</strong></td><td>Multilingual SigLIP 2 ONNX semantic search, portable BYTEA vectors, worker embedder, opt-in AI query parser</td><td><span class="pill pill-done">Done</span></td></tr>
+            <tr><td><strong>EPIC 6</strong></td><td>RAW &amp; conventional non-destructive development (rawpy/LibRaw, edit history, JPEG/TIFF export)</td><td><span class="pill pill-todo">Next</span></td></tr>
+            <tr><td><strong>EPIC 7</strong></td><td>AI enhancement (local-first denoise, deblur, upscale, face restoration, before/after review)</td><td><span class="pill pill-todo">Planned</span></td></tr>
+            <tr><td><strong>EPIC 8</strong></td><td>Backup &amp; operations (DB backup automation, manifest export, checksum verification, restore rehearsal)</td><td><span class="pill pill-todo">Planned</span></td></tr>
+            <tr><td><strong>EPIC 9</strong></td><td>People &amp; face recognition (local detector, review queue, privacy controls, never sent to cloud)</td><td><span class="pill pill-todo">Planned</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const btn = document.getElementById("themeToggle");
+    const saved = localStorage.getItem("fotomind.docs.theme");
+    if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+    function syncBtn() {
+      btn.textContent = root.dataset.theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+    }
+    syncBtn();
+    btn.addEventListener("click", () => {
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("fotomind.docs.theme", root.dataset.theme);
+      syncBtn();
+    });
+
+    const filter = document.getElementById("apiFilter");
+    const rows = Array.from(document.querySelectorAll("#apiTable tbody tr"));
+    filter.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      for (const row of rows) {
+        row.style.display = !q || row.textContent.toLowerCase().includes(q) ? "" : "none";
+      }
+    });
+  </script>
+</body>
+</html>
