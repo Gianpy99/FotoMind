@@ -13,8 +13,8 @@ DEFAULT_CAPTION_MODEL = "qwen2.5vl:3b"
 
 _CAPTION_PROMPT = (
     "Describe this photo factually in 1-2 short sentences in English, followed by a "
-    "short Italian translation. Mention specific visible objects, clothing, pose, "
-    "setting, and whether it is black-and-white. Do not invent names or details not visible."
+    "short Italian translation. Focus on the main subject, any specific objects, "
+    "clothing, pose, and setting. Only mention what is clearly visible."
 )
 
 
