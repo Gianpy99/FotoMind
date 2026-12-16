@@ -374,6 +374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/caption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Caption
+         * @description Queue a caption_library job for the PC worker; with force=true, clears old captions first.
+         */
+        post: operations["trigger_caption_api_v1_search_caption_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/semantic": {
         parameters: {
             query?: never;
@@ -648,6 +668,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/worker/captions/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Captions
+         * @description Assets that have a thumbnail but no AI caption yet.
+         */
+        get: operations["pending_captions_api_v1_worker_captions_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/assets/{asset_id}/caption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Caption */
+        put: operations["upload_caption_api_v1_worker_assets__asset_id__caption_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/worker/jobs/claim": {
         parameters: {
             query?: never;
@@ -822,6 +879,10 @@ export interface components {
             is_paired: boolean;
             /** Description */
             description?: string | null;
+            /** Ai Caption */
+            ai_caption?: string | null;
+            /** Ai Caption Model */
+            ai_caption_model?: string | null;
             /** Camera Make */
             camera_make: string | null;
             /** Camera Model */
@@ -962,6 +1023,23 @@ export interface components {
         BulkResult: {
             /** Updated */
             updated: number;
+        };
+        /** CaptionStored */
+        CaptionStored: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Model Id */
+            model_id: string;
+        };
+        /** CaptionUpload */
+        CaptionUpload: {
+            /** Model Id */
+            model_id: string;
+            /** Caption */
+            caption: string;
         };
         /** ClaimRequest */
         ClaimRequest: {
@@ -1468,6 +1546,11 @@ export interface components {
             model_id: string;
             /** Indexed */
             indexed: number;
+            /**
+             * Captioned
+             * @default 0
+             */
+            captioned: number;
             /** Total */
             total: number;
             /** Ai Parser Enabled */
@@ -2373,6 +2456,39 @@ export interface operations {
             };
         };
     };
+    trigger_caption_api_v1_search_caption_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReindexRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     semantic_search_api_v1_search_semantic_get: {
         parameters: {
             query: {
@@ -2886,6 +3002,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbeddingStored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_captions_api_v1_worker_captions_pending_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingEmbedding"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_caption_api_v1_worker_assets__asset_id__caption_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptionUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptionStored"];
                 };
             };
             /** @description Validation Error */

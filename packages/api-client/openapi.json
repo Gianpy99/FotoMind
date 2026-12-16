@@ -1311,6 +1311,55 @@
         }
       }
     },
+    "/api/v1/search/caption": {
+      "post": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Trigger Caption",
+        "description": "Queue a caption_library job for the PC worker; with force=true, clears old captions first.",
+        "operationId": "trigger_caption_api_v1_search_caption_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReindexRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/semantic": {
       "get": {
         "tags": [
@@ -2285,6 +2334,107 @@
         }
       }
     },
+    "/api/v1/worker/captions/pending": {
+      "get": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Pending Captions",
+        "description": "Assets that have a thumbnail but no AI caption yet.",
+        "operationId": "pending_captions_api_v1_worker_captions_pending_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingEmbedding"
+                  },
+                  "title": "Response Pending Captions Api V1 Worker Captions Pending Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/assets/{asset_id}/caption": {
+      "put": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Upload Caption",
+        "operationId": "upload_caption_api_v1_worker_assets__asset_id__caption_put",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptionUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptionStored"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/worker/jobs/claim": {
       "post": {
         "tags": [
@@ -2785,6 +2935,28 @@
             ],
             "title": "Description"
           },
+          "ai_caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Caption"
+          },
+          "ai_caption_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Caption Model"
+          },
           "camera_make": {
             "anyOf": [
               {
@@ -3212,6 +3384,47 @@
           "updated"
         ],
         "title": "BulkResult"
+      },
+      "CaptionStored": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "model_id"
+        ],
+        "title": "CaptionStored"
+      },
+      "CaptionUpload": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Model Id"
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Caption"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "caption"
+        ],
+        "title": "CaptionUpload"
       },
       "ClaimRequest": {
         "properties": {
@@ -4676,6 +4889,11 @@
           "indexed": {
             "type": "integer",
             "title": "Indexed"
+          },
+          "captioned": {
+            "type": "integer",
+            "title": "Captioned",
+            "default": 0
           },
           "total": {
             "type": "integer",

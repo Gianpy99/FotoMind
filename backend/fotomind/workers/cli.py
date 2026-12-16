@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 
 from fotomind.workers.api import WorkerApi
+from fotomind.workers.captioner import run_caption_job
 from fotomind.workers.client import api_client
 from fotomind.workers.config import WorkerSettings, get_worker_settings
 from fotomind.workers.embedder import run_embed_job
@@ -106,13 +107,15 @@ def drain(api: WorkerApi, settings: WorkerSettings, worker_id: str) -> int:
     failures = 0
     while (job := api.claim(settings.worker_host, worker_id)) is not None:
         _echo(f"Job {job['id']} ({job['job_type']})")
-        if job["job_type"] not in ("scan_root", "embed_library"):
+        if job["job_type"] not in ("scan_root", "embed_library", "caption_library"):
             api.complete(job["id"], worker_id, False, error="Unsupported job type")
             failures += 1
             continue
         try:
             if job["job_type"] == "embed_library":
                 done = run_embed_job(api, settings, worker_id, job, echo=_echo)
+            elif job["job_type"] == "caption_library":
+                done = run_caption_job(api, settings, worker_id, job, echo=_echo)
             else:
                 done = run_scan_job(api, settings, worker_id, job, echo=_echo)
         except Exception as exc:
@@ -133,6 +136,15 @@ def embed(force: bool) -> int:
     with api_client(settings) as client:
         api = WorkerApi(client)
         api.queue_embed(force=force)
+        return 1 if drain(api, settings, _worker_id(settings)) else 0
+
+
+def caption(force: bool) -> int:
+    """Queue an AI auto-captioning job and run it now."""
+    settings = get_worker_settings()
+    with api_client(settings) as client:
+        api = WorkerApi(client)
+        api.queue_caption(force=force)
         return 1 if drain(api, settings, _worker_id(settings)) else 0
 
 
@@ -195,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
     embed_p = sub.add_parser("embed", help="index photos for semantic search now")
     embed_p.add_argument("--force", action="store_true", help="re-index all photos from scratch")
 
+    cap_p = sub.add_parser("caption", help="generate searchable AI captions for photos now")
+    cap_p.add_argument("--force", action="store_true", help="re-caption all photos from scratch")
+
     run_p = sub.add_parser("run", help="process jobs queued from the web UI")
     run_p.add_argument("--once", action="store_true", help="drain the queue and exit")
 
@@ -212,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
             return scan(args.root)
         if args.command == "embed":
             return embed(args.force)
+        if args.command == "caption":
+            return caption(args.force)
         if args.command == "run":
             return run(args.once)
     except httpx.HTTPError as exc:

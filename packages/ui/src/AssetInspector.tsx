@@ -233,6 +233,14 @@ export function AssetInspector({
 
       {title && <p className="fm-inspector-title">{title}</p>}
       {detail?.description && <p className="fm-inspector-description">{detail.description}</p>}
+      {detail?.ai_caption && (
+        <p
+          className="fm-muted fm-small"
+          title={detail.ai_caption_model ? `AI caption (${detail.ai_caption_model})` : "AI caption"}
+        >
+          {detail.ai_caption}
+        </p>
+      )}
 
       <dl className="fm-meta">
         <dt>Taken</dt>

@@ -201,6 +201,7 @@ function makeClient(overrides: Partial<FotoMindClient> = {}): FotoMindClient {
       semantic_enabled: true,
       model_id: "onnx-community/siglip2-base-patch16-224-ONNX",
       indexed: 2,
+      captioned: 0,
       total: 2,
       ai_parser_enabled: false,
       ai_parser_model: null,
@@ -208,6 +209,11 @@ function makeClient(overrides: Partial<FotoMindClient> = {}): FotoMindClient {
     triggerReindex: async () => ({
       ...queuedJob,
       job_type: "embed_library",
+      storage_root_id: null,
+    }),
+    triggerCaption: async () => ({
+      ...queuedJob,
+      job_type: "caption_library",
       storage_root_id: null,
     }),
     semanticSearch: async (params) => ({

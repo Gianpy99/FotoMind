@@ -93,6 +93,7 @@ class MediaAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             sqlite_where=text("latitude IS NOT NULL"),
         ),
         _trigram_index("ix_media_asset_display_name_trgm", "display_name"),
+        _trigram_index("ix_media_asset_ai_caption_trgm", "ai_caption"),
     )
 
     asset_type: Mapped[AssetType] = mapped_column(_enum(AssetType))
@@ -126,6 +127,9 @@ class MediaAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # SHA-256 of the stored thumbnail / preview JPEGs (Pi data volume); also cache validators.
     thumbnail_sha256: Mapped[str | None] = mapped_column(String(64))
     preview_sha256: Mapped[str | None] = mapped_column(String(64))
+    # Searchable AI-generated scene description (separate from user description, ADR-0005).
+    ai_caption: Mapped[str | None] = mapped_column(Text)
+    ai_caption_model: Mapped[str | None] = mapped_column(String(120))
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JsonDict, default=dict)
 
     files: Mapped[list["MediaFile"]] = relationship(

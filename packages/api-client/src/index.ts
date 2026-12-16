@@ -115,6 +115,7 @@ export interface FotoMindClient {
   mapAssets(params?: MapParams): Promise<MapPoints>;
   searchStatus(): Promise<SearchStatus>;
   triggerReindex(force?: boolean): Promise<Job>;
+  triggerCaption(force?: boolean): Promise<Job>;
   semanticSearch(params: SemanticSearchParams): Promise<SemanticSearchPage>;
   /** Absolute (or origin-relative) URL for an API-relative path such as a thumbnail_url. */
   url(path: string): string;
@@ -200,6 +201,7 @@ export function createClient(baseUrl = "", fetchImpl: typeof fetch = fetch): Fot
     mapAssets: (params = {}) => get<MapPoints>(`/api/v1/map/assets${query(params)}`),
     searchStatus: () => get<SearchStatus>("/api/v1/search/status"),
     triggerReindex: (force = false) => post<Job>("/api/v1/search/reindex", { force }),
+    triggerCaption: (force = false) => post<Job>("/api/v1/search/caption", { force }),
     semanticSearch: (params) => get<SemanticSearchPage>(`/api/v1/search/semantic${query(params)}`),
     url: (path) => `${root}${path}`,
   };

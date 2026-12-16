@@ -155,6 +155,8 @@ class AlbumRef(BaseModel):
 
 class AssetDetail(AssetSummary):
     description: str | None = None
+    ai_caption: str | None = None
+    ai_caption_model: str | None = None
     camera_make: str | None
     camera_model: str | None
     lens_model: str | None
@@ -197,6 +199,8 @@ class AssetDetail(AssetSummary):
         return cls(
             **summary.model_dump(),
             description=asset.description,
+            ai_caption=asset.ai_caption,
+            ai_caption_model=asset.ai_caption_model,
             camera_make=asset.camera_make,
             camera_model=asset.camera_model,
             lens_model=asset.lens_model,

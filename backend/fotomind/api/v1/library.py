@@ -78,6 +78,7 @@ def _search_condition(term: str) -> Any:
         like(MediaAsset.display_name),
         like(MediaAsset.title),
         like(MediaAsset.description),
+        like(MediaAsset.ai_caption),
         like(MediaAsset.place_name),
         like(MediaAsset.camera_make),
         like(MediaAsset.camera_model),

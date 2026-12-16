@@ -12,6 +12,7 @@ from fotomind.api.deps import get_embedder
 from fotomind.modules.ai.query_parser import parse_search_query
 from fotomind.modules.search.vectors import pack_vector, rank_embeddings
 from fotomind.workers.api import WorkerApi
+from fotomind.workers.captioner import run_caption_job
 from fotomind.workers.config import WorkerSettings
 from fotomind.workers.embedder import run_embed_job
 
@@ -178,5 +179,75 @@ def test_embed_job_and_semantic_search_end_to_end(db_client: TestClient) -> None
         re = db_client.post("/api/v1/search/reindex", json={"force": True})
         assert re.status_code == 202
         assert db_client.get("/api/v1/search/status").json()["indexed"] == 0
+    finally:
+        db_client.app.dependency_overrides.pop(get_embedder, None)
+
+
+class FakeCaptioner:
+    model_id = "qwen2.5vl:3b"
+
+    def caption_image(self, image_bytes: bytes) -> str:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            r, _g, b = img.convert("RGB").getpixel((0, 0))
+        if b > r:
+            return "Sleeping baby on a playmat with a wooden smoking pipe. Neonato con una pipa."
+        return "Smiling baby lying on a white blanket. Neonato che sorride."
+
+
+def test_caption_job_and_idf_weighted_search(db_client: TestClient) -> None:
+    fake_emb = FakeEmbedder()
+    db_client.app.dependency_overrides[get_embedder] = lambda: fake_emb
+    try:
+        api = WorkerApi(db_client)
+        settings = WorkerSettings(worker_host="pc", batch_size=10, _env_file=None)
+        root = api.register_root("pc", "D:/Photos", "Photos", None)
+
+        ing = api.ingest(
+            root["id"],
+            [
+                {
+                    "relative_path": "2024/pipe_baby.jpg",
+                    "size_bytes": 500,
+                    "mtime": "2024-07-14T10:00:00Z",
+                    "sha256": "c" * 64,
+                    "mime_type": "image/jpeg",
+                    "asset_type": "photo",
+                    "role": "original",
+                    "captured_at": "2024-07-14T10:00:00Z",
+                },
+                {
+                    "relative_path": "2024/smiling_baby.jpg",
+                    "size_bytes": 500,
+                    "mtime": "2024-07-15T10:00:00Z",
+                    "sha256": "d" * 64,
+                    "mime_type": "image/jpeg",
+                    "asset_type": "photo",
+                    "role": "original",
+                    "captured_at": "2024-07-15T10:00:00Z",
+                },
+            ],
+            [],
+        )
+        ids = {f["relative_path"]: f["asset_id"] for f in ing["files"]}
+        api.put_thumbnail(ids["2024/pipe_baby.jpg"], _jpeg_bytes((10, 40, 220)))
+        api.put_thumbnail(ids["2024/smiling_baby.jpg"], _jpeg_bytes((220, 30, 30)))
+
+        # Queue and run caption_library job.
+        resp = db_client.post("/api/v1/search/caption", json={"force": False})
+        assert resp.status_code == 202
+        job = api.claim("pc", "pc:1")
+        assert job is not None and job["job_type"] == "caption_library"
+        done = run_caption_job(api, settings, "pc:1", job, provider=FakeCaptioner())
+        assert done["status"] == "succeeded", done
+        assert done["result"]["captioned"] == 2
+        assert db_client.get("/api/v1/search/status").json()["captioned"] == 2
+
+        # "bimbo con pipa": "pipa" is rare (1/2) so pipe_baby ranks #1!
+        res = db_client.get("/api/v1/search/semantic", params={"q": "bimbo con pipa"}).json()
+        assert res["items"][0]["asset"]["display_name"] == "pipe_baby.jpg"
+
+        # "baby with pipe": matches both "baby" and "pipe" -> pipe_baby ranks #1!
+        res2 = db_client.get("/api/v1/search/semantic", params={"q": "baby with pipe"}).json()
+        assert res2["items"][0]["asset"]["display_name"] == "pipe_baby.jpg"
     finally:
         db_client.app.dependency_overrides.pop(get_embedder, None)

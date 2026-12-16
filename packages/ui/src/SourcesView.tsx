@@ -131,9 +131,11 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
 
   const jobTargetLabel = (job: Job) => {
     if (job.job_type === "embed_library") return "Smart search index";
+    if (job.job_type === "caption_library") return "AI captions";
     return roots?.find((r) => r.id === job.storage_root_id)?.label ?? "—";
   };
   const embeddingBusy = jobs.some((j) => isActive(j) && j.job_type === "embed_library");
+  const captionBusy = jobs.some((j) => isActive(j) && j.job_type === "caption_library");
 
   return (
     <section className="fm-page fm-sources" aria-labelledby="fm-sources-title">
@@ -243,7 +245,8 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
           <div className="fm-card fm-search-index">
             <div>
               <strong>
-                {searchInfo.indexed} of {searchInfo.total} items indexed
+                {searchInfo.indexed} of {searchInfo.total} visual · {searchInfo.captioned ?? 0} of{" "}
+                {searchInfo.total} AI captioned
               </strong>
               <div className="fm-muted fm-small">
                 Model: <code>{searchInfo.model_id}</code> · AI query parser:{" "}
@@ -261,6 +264,16 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
               >
                 <Sparkles aria-hidden="true" />
                 {embeddingBusy ? "Indexing…" : "Index now"}
+              </button>
+              <button
+                type="button"
+                className="fm-btn"
+                disabled={captionBusy || searchInfo.total === 0}
+                onClick={() => void act(() => client.triggerCaption(false))}
+                title="Generate searchable English + Italian descriptions with local Ollama Vision-LLM"
+              >
+                <Sparkles aria-hidden="true" />
+                {captionBusy ? "Captioning…" : "Caption now"}
               </button>
               {searchInfo.indexed > 0 && (
                 <button

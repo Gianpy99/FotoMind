@@ -73,6 +73,32 @@ def queue_embed(session: Session, model_id: str, force: bool, requested_by: str 
     return job
 
 
+def queue_caption(session: Session, force: bool, requested_by: str | None) -> Job:
+    """Queue an AI auto-captioning job unless one is already queued or running."""
+    existing = session.scalar(
+        select(Job)
+        .where(Job.job_type == JobType.CAPTION_LIBRARY, Job.status.in_(ACTIVE))
+        .order_by(Job.created_at)
+        .limit(1)
+    )
+    if existing is not None:
+        return existing
+    job = Job(
+        job_type=JobType.CAPTION_LIBRARY,
+        status=JobStatus.QUEUED,
+        host=None,
+        storage_root_id=None,
+        params={"force": force},
+        result={},
+        progress_done=0,
+        attempts=0,
+        requested_by=requested_by,
+    )
+    session.add(job)
+    session.flush()
+    return job
+
+
 def claim_next(
     session: Session,
     host: str,

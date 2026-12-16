@@ -109,6 +109,16 @@ class EmbeddingStored(BaseModel):
     dim: int
 
 
+class CaptionUpload(BaseModel):
+    model_id: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    caption: Annotated[str, StringConstraints(min_length=1, max_length=1000, strip_whitespace=True)]
+
+
+class CaptionStored(BaseModel):
+    asset_id: uuid.UUID
+    model_id: str
+
+
 def _root_or_404(db: DbDep, root_id: uuid.UUID) -> StorageRoot:
     root = db.get(StorageRoot, root_id)
     if root is None:
@@ -316,6 +326,41 @@ def upload_embedding(
         row.vector = blob
     db.commit()
     return EmbeddingStored(asset_id=asset_id, model_id=body.model_id, dim=len(body.vector))
+
+
+@router.get("/captions/pending", response_model=list[PendingEmbedding])
+def pending_captions(
+    db: DbDep,
+    _worker: WorkerDep,
+    limit: int = 50,
+) -> list[PendingEmbedding]:
+    """Assets that have a thumbnail but no AI caption yet."""
+    capped = max(1, min(limit, 200))
+    rows = db.scalars(
+        select(MediaAsset)
+        .where(MediaAsset.thumbnail_sha256.is_not(None), MediaAsset.ai_caption.is_(None))
+        .order_by(MediaAsset.sort_at.desc(), MediaAsset.id.desc())
+        .limit(capped)
+    )
+    out: list[PendingEmbedding] = []
+    for asset in rows:
+        url = thumbnail_url(asset)
+        if url:
+            out.append(PendingEmbedding(asset_id=asset.id, thumbnail_url=url))
+    return out
+
+
+@router.put("/assets/{asset_id}/caption", response_model=CaptionStored)
+def upload_caption(
+    asset_id: uuid.UUID, body: CaptionUpload, db: DbDep, _worker: WorkerDep
+) -> CaptionStored:
+    asset = db.get(MediaAsset, asset_id)
+    if asset is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Asset not found")
+    asset.ai_caption = body.caption
+    asset.ai_caption_model = body.model_id
+    db.commit()
+    return CaptionStored(asset_id=asset_id, model_id=body.model_id)
 
 
 @router.post(

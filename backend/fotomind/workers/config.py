@@ -35,8 +35,12 @@ class WorkerSettings(BaseSettings):
     # Working files on the PC's NVMe (PRD 7.1). Originals are never written.
     cache_dir: Path = Path("./.data/worker-cache")
     semantic_model_id: str = "onnx-community/siglip2-base-patch16-224-ONNX"
+    # Local Ollama (or OpenAI-compatible Vision API) for AI auto-captioning (ADR-0005).
+    caption_api_url: str = "http://127.0.0.1:11434/v1"
+    caption_api_key: SecretStr | None = None
+    caption_model: str = "qwen2.5vl:3b"
 
-    @field_validator("api_password", "worker_token", mode="before")
+    @field_validator("api_password", "worker_token", "caption_api_key", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():

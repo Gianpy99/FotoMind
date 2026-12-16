@@ -82,6 +82,20 @@ class WorkerApi:
     def queue_embed(self, force: bool = False) -> dict:
         return self._json(self.client.post("/api/v1/search/reindex", json={"force": force}))
 
+    def pending_captions(self, limit: int = 50) -> list[dict]:
+        resp = self.client.get("/api/v1/worker/captions/pending", params={"limit": limit})
+        return self._json(resp)
+
+    def put_caption(self, asset_id: str, model_id: str, caption: str) -> dict:
+        resp = self.client.put(
+            f"/api/v1/worker/assets/{asset_id}/caption",
+            json={"model_id": model_id, "caption": caption},
+        )
+        return self._json(resp)
+
+    def queue_caption(self, force: bool = False) -> dict:
+        return self._json(self.client.post("/api/v1/search/caption", json={"force": force}))
+
     def queue_scan(self, root_id: str) -> dict:
         return self._json(self.client.post(f"/api/v1/storage-roots/{root_id}/scan"))
 
