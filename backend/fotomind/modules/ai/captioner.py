@@ -11,12 +11,16 @@ import httpx
 DEFAULT_CAPTION_API_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_CAPTION_MODEL = "qwen2.5vl:3b"
 
-_CAPTION_PROMPT = (
-    "Output ONLY three short lines with no preamble or markdown:\n"
+_VISION_PROMPT = (
+    "Output ONLY two short lines in English with no preamble or markdown:\n"
     "EN: 1-2 factual sentences describing the photo.\n"
-    "IT: Accurate, natural Italian translation of EN (use standard everyday Italian).\n"
-    "Objects: short comma-separated list of clearly visible physical objects in English and "
-    "Italian. Only list items you can clearly see in the image; never invent or assume anything."
+    "Objects: short comma-separated list of clearly visible physical objects. "
+    "Only list items you can clearly see; never invent or assume anything."
+)
+
+_TRANSLATE_PROMPT = (
+    "Translate the following photo description into natural, everyday Italian "
+    "(e.g. use common household words). Output ONLY the Italian translation, no preamble."
 )
 
 
@@ -43,28 +47,16 @@ class OpenAICompatVisionCaptioner:
         self.timeout_s = timeout_s
         self._client = client
 
-    def caption_image(self, image_bytes: bytes) -> str:
-        b64 = base64.b64encode(image_bytes).decode("ascii")
+    def _chat(self, messages: list[dict], max_tokens: int) -> str:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         payload = {
             "model": self.model_id,
             "temperature": 0.0,
-            "max_tokens": 260,
+            "max_tokens": max_tokens,
             "reasoning_effort": "none",
-            "messages": [
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": _CAPTION_PROMPT},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
-                        },
-                    ],
-                }
-            ],
+            "messages": messages,
         }
         if self._client is not None:
             resp = self._client.post(
@@ -82,4 +74,36 @@ class OpenAICompatVisionCaptioner:
                 )
         resp.raise_for_status()
         text = str(resp.json()["choices"][0]["message"]["content"]).strip()
-        return " ".join(text.split())[:1000]
+        return " ".join(text.split())
+
+    def caption_image(self, image_bytes: bytes) -> str:
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        en = self._chat(
+            [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": _VISION_PROMPT},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
+                        },
+                    ],
+                }
+            ],
+            max_tokens=160,
+        )
+        if not en:
+            return ""
+        try:
+            it = self._chat(
+                [
+                    {"role": "system", "content": _TRANSLATE_PROMPT},
+                    {"role": "user", "content": en},
+                ],
+                max_tokens=160,
+            )
+        except (httpx.HTTPError, KeyError, IndexError, ValueError):
+            it = ""
+        combined = f"{en} | IT: {it}" if it else en
+        return combined[:1000]
