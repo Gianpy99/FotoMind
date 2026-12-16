@@ -49,7 +49,8 @@ class OpenAICompatVisionCaptioner:
         payload = {
             "model": self.model_id,
             "temperature": 0.1,
-            "max_tokens": 180,
+            "max_tokens": 260,
+            "reasoning_effort": "none",
             "messages": [
                 {
                     "role": "user",
