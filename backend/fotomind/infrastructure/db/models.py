@@ -122,8 +122,9 @@ class MediaAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     availability: Mapped[Availability] = mapped_column(
         _enum(Availability), default=Availability.ONLINE
     )
-    # SHA-256 of the stored thumbnail JPEG (Pi data volume); also the cache validator.
+    # SHA-256 of the stored thumbnail / preview JPEGs (Pi data volume); also cache validators.
     thumbnail_sha256: Mapped[str | None] = mapped_column(String(64))
+    preview_sha256: Mapped[str | None] = mapped_column(String(64))
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JsonDict, default=dict)
 
     files: Mapped[list["MediaFile"]] = relationship(

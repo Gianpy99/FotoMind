@@ -143,7 +143,7 @@ def run_scan_job(
     total = len(candidates)
     stats: Counter[str] = Counter()
     errors: list[str] = []
-    pending: list[tuple[dict, bytes | None]] = []
+    pending: list[tuple[dict, bytes | None, bytes | None]] = []
     unchanged: list[str] = []
     last_progress = 0.0
     echo(f"  {root['label']}: {total} media files under {root_path}")
@@ -151,13 +151,18 @@ def run_scan_job(
     def flush() -> None:
         if not pending and not unchanged:
             return
-        result = api.ingest(root["id"], [r for r, _ in pending], list(unchanged))
-        thumbs = {r["relative_path"]: t for r, t in pending}
+        result = api.ingest(root["id"], [r for r, _, _ in pending], list(unchanged))
+        thumbs = {r["relative_path"]: t for r, t, _ in pending}
+        previews = {r["relative_path"]: p for r, _, p in pending}
         for item in result["files"]:
             thumb = thumbs.get(item["relative_path"])
             if item["needs_thumbnail"] and thumb:
                 api.put_thumbnail(item["asset_id"], thumb)
                 stats["thumbnails"] += 1
+            preview = previews.get(item["relative_path"])
+            if item.get("needs_preview") and preview:
+                api.put_preview(item["asset_id"], preview)
+                stats["previews"] += 1
         stats["ingested"] += len(result["files"])
         stats["unchanged"] += result["unchanged_seen"]
         pending.clear()
@@ -189,14 +194,15 @@ def run_scan_job(
                 and prev["size_bytes"] == stat.st_size
                 and _same_mtime(prev["mtime"], _mtime(stat))
                 and not prev["needs_thumbnail"]
+                and not prev.get("needs_preview", False)
                 and prev.get("extractor_version", 0) >= EXTRACTOR_VERSION
             ):
                 unchanged.append(rel)
             else:
                 try:
                     sha = sha256_file(path)
-                    ex = extract(path, kind, settings.thumbnail_px)
-                    pending.append((_report(rel, stat, sha, kind, ex), ex.thumbnail))
+                    ex = extract(path, kind, settings.thumbnail_px, settings.preview_px)
+                    pending.append((_report(rel, stat, sha, kind, ex), ex.thumbnail, ex.preview))
                 except Exception as exc:
                     # One unreadable file must not stop the scan. A known file that is still
                     # present is reported as seen so it is not marked missing.

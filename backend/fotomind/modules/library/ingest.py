@@ -87,6 +87,7 @@ class IngestedFile(BaseModel):
     relative_path: str
     asset_id: uuid.UUID
     needs_thumbnail: bool
+    needs_preview: bool = False
 
 
 class IngestResult(BaseModel):
@@ -127,6 +128,64 @@ def _asset_with_content(session: Session, sha256: str) -> MediaAsset | None:
     )
 
 
+def _split_dir_stem(relative_path: str) -> tuple[str, str]:
+    folder, _, filename = relative_path.rpartition("/")
+    stem = filename.rsplit(".", 1)[0] if "." in filename else filename
+    return folder, stem.casefold()
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _as_utc(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
+
+def _pair_candidate(session: Session, root_id: uuid.UUID, report: FileReport) -> MediaAsset | None:
+    """Find a same-folder, same-stem RAW+JPEG companion under the same root (PRD 3.7)."""
+    if report.asset_type != AssetType.PHOTO:
+        return None
+    if report.role == MediaFileRole.RAW_ORIGINAL:
+        role_filter = (
+            MediaFile.role == MediaFileRole.ORIGINAL,
+            MediaFile.mime_type == "image/jpeg",
+        )
+    elif report.role == MediaFileRole.ORIGINAL and report.mime_type == "image/jpeg":
+        role_filter = (MediaFile.role == MediaFileRole.RAW_ORIGINAL,)
+    else:
+        return None
+
+    folder, stem = _split_dir_stem(report.relative_path)
+    if not stem:
+        return None
+    prefix = (
+        f"{_escape_like(folder)}/{_escape_like(stem)}.%" if folder else f"{_escape_like(stem)}.%"
+    )
+    stmt = select(MediaFile).where(
+        MediaFile.storage_root_id == root_id,
+        MediaFile.relative_path.ilike(prefix, escape="\\"),
+        *role_filter,
+    )
+    if not folder:
+        stmt = stmt.where(~MediaFile.relative_path.contains("/"))
+
+    for candidate in session.scalars(stmt):
+        if _split_dir_stem(candidate.relative_path) != (folder, stem):
+            continue
+        asset = candidate.asset
+        if asset.asset_type != AssetType.PHOTO:
+            continue
+        if any(existing.role == report.role for existing in asset.files):
+            continue
+        if asset.captured_at is not None and report.captured_at is not None:
+            delta = abs((_as_utc(asset.captured_at) - _as_utc(report.captured_at)).total_seconds())
+            if delta > 86_400:
+                continue
+        return asset
+    return None
+
+
 def ingest_batch(
     session: Session, root: StorageRoot, batch: IngestBatch, now: datetime
 ) -> IngestResult:
@@ -145,7 +204,9 @@ def ingest_batch(
         if file is not None and file.sha256 != report.sha256:
             # Content changed in place: the file belongs to whichever asset has the new content.
             previous_assets.add(file.asset_id)
-            asset = _asset_with_content(session, report.sha256)
+            asset = _asset_with_content(session, report.sha256) or _pair_candidate(
+                session, root.id, report
+            )
             if asset is None:
                 asset = MediaAsset(rating=0, availability=Availability.ONLINE, metadata_={})
                 _apply_report(asset, report, display_name)
@@ -154,7 +215,9 @@ def ingest_batch(
             file.asset = asset
             file.sha256 = report.sha256
         elif file is None:
-            asset = _asset_with_content(session, report.sha256)
+            asset = _asset_with_content(session, report.sha256) or _pair_candidate(
+                session, root.id, report
+            )
             if asset is None:
                 asset = MediaAsset(rating=0, availability=Availability.ONLINE, metadata_={})
                 _apply_report(asset, report, display_name)
@@ -192,6 +255,7 @@ def ingest_batch(
                 relative_path=report.relative_path,
                 asset_id=asset.id,
                 needs_thumbnail=asset.thumbnail_sha256 is None,
+                needs_preview=asset.preview_sha256 is None,
             )
         )
 

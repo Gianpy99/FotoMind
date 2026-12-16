@@ -47,6 +47,14 @@ class WorkerApi:
         )
         self._json(resp)
 
+    def put_preview(self, asset_id: str, data: bytes) -> None:
+        resp = self.client.put(
+            f"/api/v1/worker/assets/{asset_id}/preview",
+            content=data,
+            headers={"Content-Type": "image/jpeg"},
+        )
+        self._json(resp)
+
     def queue_scan(self, root_id: str) -> dict:
         return self._json(self.client.post(f"/api/v1/storage-roots/{root_id}/scan"))
 

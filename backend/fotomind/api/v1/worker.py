@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 
-from fotomind.api.deps import DbDep, SettingsDep, ThumbsDep, WorkerDep
+from fotomind.api.deps import DbDep, PreviewsDep, SettingsDep, ThumbsDep, WorkerDep
 from fotomind.api.v1.schemas import JobOut, StorageRootOut
 from fotomind.api.v1.storage import roots_with_counts
 from fotomind.application import jobs as job_service
@@ -52,6 +52,7 @@ class KnownFile(BaseModel):
     size_bytes: int
     mtime: datetime
     needs_thumbnail: bool
+    needs_preview: bool = False
     extractor_version: int = 0
 
 
@@ -149,6 +150,7 @@ def known_files(root_id: uuid.UUID, db: DbDep, _worker: WorkerDep) -> list[Known
             MediaFile.size_bytes,
             MediaFile.mtime,
             MediaAsset.thumbnail_sha256,
+            MediaAsset.preview_sha256,
             MediaAsset.extractor_version,
         )
         .join(MediaAsset, MediaAsset.id == MediaFile.asset_id)
@@ -156,21 +158,32 @@ def known_files(root_id: uuid.UUID, db: DbDep, _worker: WorkerDep) -> list[Known
     )
     return [
         KnownFile(
-            relative_path=p, size_bytes=s, mtime=m, needs_thumbnail=t is None, extractor_version=v
+            relative_path=p,
+            size_bytes=s,
+            mtime=m,
+            needs_thumbnail=t is None,
+            needs_preview=pv is None,
+            extractor_version=v,
         )
-        for p, s, m, t, v in rows
+        for p, s, m, t, pv, v in rows
     ]
 
 
 @router.post("/storage-roots/{root_id}/ingest", response_model=IngestResult)
 def ingest(
-    root_id: uuid.UUID, body: IngestBatch, db: DbDep, thumbs: ThumbsDep, _worker: WorkerDep
+    root_id: uuid.UUID,
+    body: IngestBatch,
+    db: DbDep,
+    thumbs: ThumbsDep,
+    previews: PreviewsDep,
+    _worker: WorkerDep,
 ) -> IngestResult:
     root = _root_or_404(db, root_id)
     result = ingest_batch(db, root, body, datetime.now(UTC))
     db.commit()
     for asset_id in result.orphaned_asset_ids:
         thumbs.delete(asset_id)
+        previews.delete(asset_id)
     return result
 
 
@@ -199,6 +212,35 @@ async def upload_thumbnail(
     except InvalidThumbnailError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     asset.thumbnail_sha256 = sha
+    db.commit()
+    return ThumbnailStored(sha256=sha)
+
+
+@router.put(
+    "/assets/{asset_id}/preview",
+    response_model=ThumbnailStored,
+    openapi_extra={"requestBody": {"required": True, "content": {"image/jpeg": {"schema": {}}}}},
+)
+async def upload_preview(
+    asset_id: uuid.UUID,
+    request: Request,
+    db: DbDep,
+    previews: PreviewsDep,
+    settings: SettingsDep,
+    _worker: WorkerDep,
+) -> ThumbnailStored:
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > settings.preview_max_bytes:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Preview too large")
+    asset = db.get(MediaAsset, asset_id)
+    if asset is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Asset not found")
+    data = await request.body()
+    try:
+        sha = previews.save(asset_id, data, settings.preview_max_bytes)
+    except InvalidThumbnailError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    asset.preview_sha256 = sha
     db.commit()
     return ThumbnailStored(sha256=sha)
 
@@ -244,7 +286,12 @@ def job_progress(
 
 @router.post("/jobs/{job_id}/complete", response_model=JobOut)
 def job_complete(
-    job_id: uuid.UUID, body: CompleteReport, db: DbDep, thumbs: ThumbsDep, _worker: WorkerDep
+    job_id: uuid.UUID,
+    body: CompleteReport,
+    db: DbDep,
+    thumbs: ThumbsDep,
+    previews: PreviewsDep,
+    _worker: WorkerDep,
 ) -> JobOut:
     job = _job_or_404(db, job_id)
     now = datetime.now(UTC)
@@ -271,6 +318,7 @@ def job_complete(
     db.commit()
     for asset_id in removed_assets:
         thumbs.delete(asset_id)
+        previews.delete(asset_id)
     logger.info(
         "job.finished",
         extra={"job_id": str(job.id), "status": str(job.status), "result": job.result},

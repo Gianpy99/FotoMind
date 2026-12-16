@@ -556,6 +556,48 @@
         }
       }
     },
+    "/api/v1/assets/{asset_id}/preview": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "Get Preview",
+        "operationId": "get_preview_api_v1_assets__asset_id__preview_get",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "No preview"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/albums": {
       "get": {
         "tags": [
@@ -1758,6 +1800,57 @@
         }
       }
     },
+    "/api/v1/worker/assets/{asset_id}/preview": {
+      "put": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Upload Preview",
+        "operationId": "upload_preview_api_v1_worker_assets__asset_id__preview_put",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThumbnailStored"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/worker/jobs/claim": {
       "post": {
         "tags": [
@@ -2226,6 +2319,27 @@
             ],
             "title": "Thumbnail Url"
           },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "has_raw": {
+            "type": "boolean",
+            "title": "Has Raw",
+            "default": false
+          },
+          "is_paired": {
+            "type": "boolean",
+            "title": "Is Paired",
+            "default": false
+          },
           "description": {
             "anyOf": [
               {
@@ -2479,6 +2593,27 @@
               }
             ],
             "title": "Thumbnail Url"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "has_raw": {
+            "type": "boolean",
+            "title": "Has Raw",
+            "default": false
+          },
+          "is_paired": {
+            "type": "boolean",
+            "title": "Is Paired",
+            "default": false
           }
         },
         "type": "object",
@@ -3096,6 +3231,11 @@
           "needs_thumbnail": {
             "type": "boolean",
             "title": "Needs Thumbnail"
+          },
+          "needs_preview": {
+            "type": "boolean",
+            "title": "Needs Preview",
+            "default": false
           }
         },
         "type": "object",
@@ -3292,6 +3432,11 @@
           "needs_thumbnail": {
             "type": "boolean",
             "title": "Needs Thumbnail"
+          },
+          "needs_preview": {
+            "type": "boolean",
+            "title": "Needs Preview",
+            "default": false
           },
           "extractor_version": {
             "type": "integer",

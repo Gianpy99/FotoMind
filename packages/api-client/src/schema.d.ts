@@ -179,6 +179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preview */
+        get: operations["get_preview_api_v1_assets__asset_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/albums": {
         parameters: {
             query?: never;
@@ -520,6 +537,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/worker/assets/{asset_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Preview */
+        put: operations["upload_preview_api_v1_worker_assets__asset_id__preview_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/worker/jobs/claim": {
         parameters: {
             query?: never;
@@ -680,6 +714,18 @@ export interface components {
             location?: components["schemas"]["LocationOut"] | null;
             /** Thumbnail Url */
             thumbnail_url?: string | null;
+            /** Preview Url */
+            preview_url?: string | null;
+            /**
+             * Has Raw
+             * @default false
+             */
+            has_raw: boolean;
+            /**
+             * Is Paired
+             * @default false
+             */
+            is_paired: boolean;
             /** Description */
             description?: string | null;
             /** Camera Make */
@@ -759,6 +805,18 @@ export interface components {
             location?: components["schemas"]["LocationOut"] | null;
             /** Thumbnail Url */
             thumbnail_url?: string | null;
+            /** Preview Url */
+            preview_url?: string | null;
+            /**
+             * Has Raw
+             * @default false
+             */
+            has_raw: boolean;
+            /**
+             * Is Paired
+             * @default false
+             */
+            is_paired: boolean;
         };
         /**
          * AssetType
@@ -957,6 +1015,11 @@ export interface components {
             asset_id: string;
             /** Needs Thumbnail */
             needs_thumbnail: boolean;
+            /**
+             * Needs Preview
+             * @default false
+             */
+            needs_preview: boolean;
         };
         /** JobOut */
         JobOut: {
@@ -1018,6 +1081,11 @@ export interface components {
             mtime: string;
             /** Needs Thumbnail */
             needs_thumbnail: boolean;
+            /**
+             * Needs Preview
+             * @default false
+             */
+            needs_preview: boolean;
             /**
              * Extractor Version
              * @default 0
@@ -1660,6 +1728,44 @@ export interface operations {
                 };
             };
             /** @description No thumbnail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_preview_api_v1_assets__asset_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description No preview */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2367,6 +2473,41 @@ export interface operations {
         };
     };
     upload_thumbnail_api_v1_worker_assets__asset_id__thumbnail_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThumbnailStored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_preview_api_v1_worker_assets__asset_id__preview_put: {
         parameters: {
             query?: never;
             header?: never;

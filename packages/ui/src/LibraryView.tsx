@@ -786,7 +786,11 @@ export function LibraryView({
                           )}
                           <span className="fm-tile-corner" aria-hidden="true">
                             {asset.asset_type === "video" ? <Film /> : <ImageIcon />}
-                            {isRawFormat(format) && <span>RAW</span>}
+                            {asset.is_paired ? (
+                              <span>RAW+JPG</span>
+                            ) : (
+                              (asset.has_raw || isRawFormat(format)) && <span>RAW</span>
+                            )}
                           </span>
                           {asset.asset_type === "video" && (
                             <span className="fm-tile-duration fm-num">

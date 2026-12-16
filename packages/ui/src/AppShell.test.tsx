@@ -25,6 +25,9 @@ function asset(n: number, extra: Partial<AssetSummary> = {}): AssetSummary {
     availability: "online",
     tags: [],
     thumbnail_url: `/api/v1/assets/a${n}/thumbnail?v=abc`,
+    preview_url: null,
+    has_raw: false,
+    is_paired: false,
     title: null,
     location: null,
     ...extra,
@@ -350,6 +353,36 @@ describe("AppShell", () => {
     expect(createAlbum).toHaveBeenCalledWith({ name: "Summer", asset_ids: ["a1", "a2"] });
     expect(await screen.findByText(/Created album “Summer”/)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows RAW+JPG badge on paired shots and loads the larger preview in the viewer", async () => {
+    const paired = asset(1, {
+      display_name: "IMG_1.JPG",
+      has_raw: true,
+      is_paired: true,
+      thumbnail_url: "/api/v1/assets/a1/thumbnail?v=thumb",
+      preview_url: "/api/v1/assets/a1/preview?v=big",
+    });
+    render(
+      <AppShell
+        client={makeClient({
+          listAssets: vi.fn(async () => ({ items: [paired], total: 1, next_cursor: null })),
+        })}
+        surface="web"
+      />,
+    );
+    const tile = await screen.findByTitle("IMG_1.JPG");
+    expect(within(tile).getByText("RAW+JPG")).toBeTruthy();
+
+    // First click selects for inspector; second opens the large viewer.
+    fireEvent.click(tile);
+    const inspector = screen.getByRole("complementary", { name: "Details" });
+    expect(await within(inspector).findByText("RAW+JPG")).toBeTruthy();
+
+    fireEvent.click(tile);
+    const dialog = await screen.findByRole("dialog", { name: "IMG_1.JPG" });
+    const img = within(dialog).getByRole("img", { name: "IMG_1.JPG" }) as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("/api/v1/assets/a1/preview?v=big");
   });
 
   it("groups by day or week and selects a whole section, loading the rest of it", async () => {

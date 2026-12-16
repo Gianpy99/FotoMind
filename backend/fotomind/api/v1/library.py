@@ -13,7 +13,7 @@ from sqlalchemy import and_, delete, exists, func, insert, or_, select, update
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from fotomind.api.auth import UserDep
-from fotomind.api.deps import DbDep, ThumbsDep
+from fotomind.api.deps import DbDep, PreviewsDep, ThumbsDep
 from fotomind.api.v1.schemas import (
     AlbumRef,
     AssetDetail,
@@ -188,7 +188,11 @@ def list_assets(
     """Capture time (falling back to file mtime) order with keyset pagination."""
     total = db.scalar(select(func.count()).select_from(MediaAsset).where(*filters)) or 0
 
-    query = select(MediaAsset).where(*filters).options(selectinload(MediaAsset.tags))
+    query = (
+        select(MediaAsset)
+        .where(*filters)
+        .options(selectinload(MediaAsset.tags), selectinload(MediaAsset.files))
+    )
     newest = sort == "newest"
     if cursor:
         sort_at, asset_id = _decode_cursor(cursor)
@@ -383,6 +387,25 @@ def get_thumbnail(
     if not sha or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not available")
     # URLs carry ?v=<sha prefix>, so the content behind a URL never changes.
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=31536000, immutable", "ETag": f'"{sha}"'},
+    )
+
+
+@router.get(
+    "/assets/{asset_id}/preview",
+    response_class=FileResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {"description": "No preview"}},
+)
+def get_preview(
+    asset_id: uuid.UUID, db: DbDep, previews: PreviewsDep, _user: UserDep
+) -> FileResponse:
+    sha = db.scalar(select(MediaAsset.preview_sha256).where(MediaAsset.id == asset_id))
+    path = previews.path_for(asset_id)
+    if not sha or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Preview not available")
     return FileResponse(
         path,
         media_type="image/jpeg",

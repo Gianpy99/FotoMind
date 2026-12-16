@@ -213,10 +213,20 @@ export function AssetInspector({
 
       <div className="fm-inspector-head">
         <h2 title={asset.display_name}>{asset.display_name}</h2>
-        {format && (
-          <span className={isRawFormat(format) ? "fm-pill fm-pill-accent" : "fm-pill"}>
-            {format}
+        {asset.is_paired ? (
+          <span className="fm-pill fm-pill-accent" title="Paired RAW and JPEG of the same shot">
+            RAW+JPG
           </span>
+        ) : (
+          format && (
+            <span
+              className={
+                asset.has_raw || isRawFormat(format) ? "fm-pill fm-pill-accent" : "fm-pill"
+              }
+            >
+              {format}
+            </span>
+          )
         )}
         {actions}
       </div>

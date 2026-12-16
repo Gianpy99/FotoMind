@@ -87,7 +87,9 @@ def test_iso6709_and_null_island() -> None:
 
 
 def _worker(client: TestClient) -> tuple[WorkerApi, WorkerSettings]:
-    settings = WorkerSettings(worker_host="pc", thumbnail_px=128, batch_size=1, _env_file=None)
+    settings = WorkerSettings(
+        worker_host="pc", thumbnail_px=128, preview_px=512, batch_size=1, _env_file=None
+    )
     return WorkerApi(client), settings
 
 
@@ -101,18 +103,21 @@ def test_scan_end_to_end_then_rescan_and_delete(db_client: TestClient, library: 
     assert done["status"] == "succeeded", done
     assert done["result"]["files"] == 2
     assert done["result"]["thumbnails"] == 2
+    assert done["result"]["previews"] == 2
 
     page = db_client.get("/api/v1/assets").json()
     assert page["total"] == 2
     beach = next(a for a in page["items"] if a["display_name"] == "beach.jpg")
     assert beach["captured_at"].startswith("2024-07-14T16:30:00")  # 18:30+02:00 in UTC
     assert db_client.get(beach["thumbnail_url"]).headers["content-type"] == "image/jpeg"
+    assert db_client.get(beach["preview_url"]).headers["content-type"] == "image/jpeg"
 
     # Rescan: nothing changed, so nothing is re-hashed or re-uploaded.
     api.queue_scan(root["id"])
     again = run_scan_job(api, settings, "pc:1", api.claim("pc", "pc:1"))
     assert again["result"].get("unchanged") == 2
     assert "thumbnails" not in again["result"]
+    assert "previews" not in again["result"]
 
     (library / "2024" / "logo.png").unlink()
     api.queue_scan(root["id"])
@@ -129,3 +134,84 @@ def test_unplugged_root_marks_offline(db_client: TestClient, tmp_path: Path) -> 
     done = run_scan_job(api, settings, "pc:1", api.claim("pc", "pc:1"))
     assert done["status"] == "failed"
     assert db_client.get("/api/v1/storage-roots").json()[0]["availability"] == "offline"
+
+
+def test_extract_produces_distinct_thumbnail_and_preview_sizes(tmp_path: Path) -> None:
+    path = tmp_path / "large.jpg"
+    Image.new("RGB", (900, 600), (20, 120, 200)).save(path, "JPEG")
+    out = media.extract(path, media.kind_for(path), size_px=128, preview_px=600)
+    with Image.open(io.BytesIO(out.thumbnail)) as thumb:
+        assert max(thumb.size) == 128
+    with Image.open(io.BytesIO(out.preview)) as preview:
+        assert max(preview.size) == 600
+
+
+def test_raw_and_jpeg_in_same_folder_pair_under_one_asset(db_client: TestClient) -> None:
+    api, _ = _worker(db_client)
+    root = api.register_root("pc", "D:/Photos", "Photos", None)
+
+    def report(rel: str, sha: str, role: str, mime: str, captured: str) -> dict:
+        return {
+            "relative_path": rel,
+            "size_bytes": 1000,
+            "mtime": captured,
+            "sha256": sha,
+            "mime_type": mime,
+            "asset_type": "photo",
+            "role": role,
+            "captured_at": captured,
+            "extractor_version": media.EXTRACTOR_VERSION,
+            "metadata": {},
+        }
+
+    # Same folder, same stem (case-insensitive) -> paired regardless of arrival order.
+    r1 = api.ingest(
+        root["id"],
+        [
+            report(
+                "2024/IMG_001.CR2",
+                "a" * 64,
+                "raw_original",
+                "image/x-canon-cr2",
+                "2024-07-14T10:00:00Z",
+            ),
+            report("2024/img_001.jpg", "b" * 64, "original", "image/jpeg", "2024-07-14T10:00:01Z"),
+            # Opposite order: JPEG first, then RAW.
+            report("2024/IMG_002.JPG", "c" * 64, "original", "image/jpeg", "2024-07-14T11:00:00Z"),
+            report(
+                "2024/IMG_002.ARW",
+                "d" * 64,
+                "raw_original",
+                "image/x-sony-arw",
+                "2024-07-14T11:00:00Z",
+            ),
+            # Different folder -> stays separate.
+            report("other/IMG_001.JPG", "e" * 64, "original", "image/jpeg", "2024-07-14T10:00:00Z"),
+            # Same stem/folder but taken days apart -> stays separate.
+            report(
+                "2024/IMG_003.CR2",
+                "f" * 64,
+                "raw_original",
+                "image/x-canon-cr2",
+                "2024-07-14T12:00:00Z",
+            ),
+            report("2024/IMG_003.JPG", "1" * 64, "original", "image/jpeg", "2024-07-20T12:00:00Z"),
+        ],
+        [],
+    )
+    by_path = {f["relative_path"]: f["asset_id"] for f in r1["files"]}
+    assert by_path["2024/IMG_001.CR2"] == by_path["2024/img_001.jpg"]
+    assert by_path["2024/IMG_002.JPG"] == by_path["2024/IMG_002.ARW"]
+    assert by_path["other/IMG_001.JPG"] != by_path["2024/IMG_001.CR2"]
+    assert by_path["2024/IMG_003.CR2"] != by_path["2024/IMG_003.JPG"]
+
+    page = db_client.get("/api/v1/assets").json()
+    assert page["total"] == 5
+    items = {a["id"]: a for a in page["items"]}
+    assert items[by_path["2024/IMG_001.CR2"]]["is_paired"] is True
+    assert items[by_path["2024/IMG_001.CR2"]]["has_raw"] is True
+    assert items[by_path["2024/IMG_002.JPG"]]["is_paired"] is True
+    assert items[by_path["other/IMG_001.JPG"]]["is_paired"] is False
+    assert items[by_path["other/IMG_001.JPG"]]["has_raw"] is False
+    assert items[by_path["2024/IMG_003.CR2"]]["has_raw"] is True
+    assert items[by_path["2024/IMG_003.CR2"]]["is_paired"] is False

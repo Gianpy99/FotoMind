@@ -65,6 +65,7 @@ class Extracted:
     longitude: float | None = None
     metadata: dict[str, MetadataValue] = field(default_factory=dict)
     thumbnail: bytes | None = None
+    preview: bytes | None = None
 
 
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -214,7 +215,7 @@ def _pillow_exif_fields(exif: Any) -> dict[str, Any]:
     }
 
 
-def render_thumbnail(img: Any, size_px: int) -> bytes:
+def _normalise_rgb(img: Any) -> Any:
     from PIL import Image
 
     if img.mode in ("I", "F") or img.mode.startswith("I;16"):
@@ -226,16 +227,31 @@ def render_thumbnail(img: Any, size_px: int) -> bytes:
         img = img.convert("RGBA")
         background = Image.new("RGB", img.size, (255, 255, 255))
         background.paste(img, mask=img.getchannel("A"))
-        img = background
-    elif img.mode != "RGB":
-        img = img.convert("RGB")
-    img.thumbnail((size_px, size_px), Image.Resampling.LANCZOS)
+        return background
+    if img.mode != "RGB":
+        return img.convert("RGB")
+    return img
+
+
+def render_thumbnail(img: Any, size_px: int, quality: int = 82) -> bytes:
+    from PIL import Image
+
+    rgb = _normalise_rgb(img)
+    rgb.thumbnail((size_px, size_px), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=82, optimize=True, progressive=True)
+    rgb.save(buf, "JPEG", quality=quality, optimize=True, progressive=True)
     return buf.getvalue()
 
 
-def _extract_image(path: Path, size_px: int) -> Extracted:
+def _render_pair(img: Any, size_px: int, preview_px: int | None) -> tuple[bytes, bytes | None]:
+    """Render larger preview first, then downsample the same RGB image for the grid thumbnail."""
+    rgb = _normalise_rgb(img)
+    preview = render_thumbnail(rgb, preview_px, quality=85) if preview_px else None
+    thumb = render_thumbnail(rgb, size_px, quality=82)
+    return thumb, preview
+
+
+def _extract_image(path: Path, size_px: int, preview_px: int | None) -> Extracted:
     from PIL import Image, ImageOps
 
     out = Extracted()
@@ -250,9 +266,12 @@ def _extract_image(path: Path, size_px: int) -> Extracted:
         if orientation != 1:
             out.metadata["orientation"] = int(orientation)
         try:
+            max_px = max(size_px, preview_px or size_px)
             if img.format == "JPEG":
-                img.draft("RGB", (size_px * 2, size_px * 2))
-            out.thumbnail = render_thumbnail(ImageOps.exif_transpose(img), size_px)
+                img.draft("RGB", (max_px * 2, max_px * 2))
+            out.thumbnail, out.preview = _render_pair(
+                ImageOps.exif_transpose(img), size_px, preview_px
+            )
         except (OSError, ValueError) as exc:
             logger.warning("thumbnail.failed", extra={"file": path.name, "error": str(exc)})
     return out
@@ -261,7 +280,7 @@ def _extract_image(path: Path, size_px: int) -> Extracted:
 _RAW_FLIP_TO_PIL_ROTATION = {3: 180, 5: 90, 6: 270}
 
 
-def _extract_raw(path: Path, size_px: int) -> Extracted:
+def _extract_raw(path: Path, size_px: int, preview_px: int | None) -> Extracted:
     import rawpy
     from PIL import Image
 
@@ -290,7 +309,7 @@ def _extract_raw(path: Path, size_px: int) -> Extracted:
         if img is None:
             # No usable embedded preview: demosaic at half size (LibRaw applies the flip).
             img = Image.fromarray(raw.postprocess(half_size=True, use_camera_wb=True))
-        out.thumbnail = render_thumbnail(img, size_px)
+        out.thumbnail, out.preview = _render_pair(img, size_px, preview_px)
 
     fields = _exifread_fields(path)
     if fields.get("datetime") is None and jpeg_bytes:
@@ -353,7 +372,7 @@ def _parse_video_time(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def _extract_video(path: Path, size_px: int) -> Extracted:
+def _extract_video(path: Path, size_px: int, preview_px: int | None) -> Extracted:
     import av
 
     out = Extracted()
@@ -407,14 +426,16 @@ def _extract_video(path: Path, size_px: int) -> Extracted:
                 img = img.rotate(rotation, expand=True)
                 if rotation % 180 and out.width and out.height:
                     out.width, out.height = out.height, out.width
-            out.thumbnail = render_thumbnail(img, size_px)
+            out.thumbnail, out.preview = _render_pair(img, size_px, preview_px)
             break
     return out
 
 
-def extract(path: Path, kind: MediaKind, size_px: int = 512) -> Extracted:
+def extract(
+    path: Path, kind: MediaKind, size_px: int = 512, preview_px: int | None = 1600
+) -> Extracted:
     if kind.family == "raw":
-        return _extract_raw(path, size_px)
+        return _extract_raw(path, size_px, preview_px)
     if kind.family == "video":
-        return _extract_video(path, size_px)
-    return _extract_image(path, size_px)
+        return _extract_video(path, size_px, preview_px)
+    return _extract_image(path, size_px, preview_px)

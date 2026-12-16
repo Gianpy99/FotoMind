@@ -16,7 +16,7 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
 - ✅ 1.1 Monorepo (backend, apps, packages, database, deployment, docs)
 - ✅ 1.2 FastAPI health endpoints (`/health`, `/api/v1/health`, `/api/v1/system/status`)
 - ✅ 1.3 React web shell (served by the API)
-- 🟡 1.4 Tauri desktop shell (scaffolded, needs Rust to build; remote-auth spike in ADR-0003)
+- ✅ 1.4 Tauri desktop shell (builds `fotomind-desktop.exe` + NSIS installer on Windows; remote-auth spike in ADR-0003)
 - ✅ 1.5 Shared API client/types generated from OpenAPI
 - ✅ 1.6 Configuration and secrets (env vars, Jenkins credentials, `.env.example`)
 - ✅ 1.7 Structured JSON logs to stdout
@@ -47,17 +47,18 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
 - ✅ 3.4c Root relocation (`fotomind-worker roots move <root> <new path>`) keeps catalogue state
 - ✅ 3.5 Restartable import jobs (queue, claim with `SKIP LOCKED`, heartbeat, stale reclaim, cancel)
 - ✅ 3.6 SHA-256 per file
-- 🟡 3.7 Duplicates: identical content shares one asset and moves are tracked; RAW+JPEG pairing todo
+- ✅ 3.7 Duplicates & pairing: identical content shares one asset and moves are tracked; same-folder,
+  same-stem RAW+JPEG pairs share one asset (`RAW+JPG`)
 - ✅ 3.8 EXIF (capture time, camera, lens, exposure, dimensions, orientation; video duration, codec,
   bitrate, audio, creation time; VID-002/005), GPS position from photos (EXIF GPS IFD) and videos
   (ISO 6709 tags); files read by an older extractor are re-read on the next scan
-- 🟡 3.9 Thumbnails (512 px JPEG uploaded to the Pi data volume); larger previews todo
+- ✅ 3.9 Thumbnails (512 px grid) and larger viewer previews (1600 px) uploaded to the Pi data volume
 - ✅ 3.10 Missing-file detection (unseen files → `missing`; offline root → `offline`)
 
 ## EPIC 4: Library UX
 
 - ✅ 4.1 Grid
-- 🟡 4.2 Viewer (thumbnail only; full resolution needs the PC)
+- ✅ 4.2 Viewer (uses 1600 px preview with thumbnail fallback; full-resolution direct from PC planned)
 - ✅ 4.3 Metadata panel
 - ✅ 4.4 Filters/sort/pagination (search, type, min rating, tag, camera, year, album; newest/oldest;
   paging)

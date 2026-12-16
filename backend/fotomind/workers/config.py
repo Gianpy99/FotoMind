@@ -28,6 +28,7 @@ class WorkerSettings(BaseSettings):
     # Name of this machine in storage_root.host / job.host; roots are scanned only here.
     worker_host: str = Field(default_factory=socket.gethostname)
     thumbnail_px: int = Field(default=512, ge=128, le=1024)
+    preview_px: int = Field(default=1600, ge=512, le=4096)
     batch_size: int = Field(default=50, ge=1, le=500)
     poll_interval_s: float = 10.0
 

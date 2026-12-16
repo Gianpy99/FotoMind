@@ -110,6 +110,9 @@ class AssetSummary(_Orm):
     location: LocationOut | None = None
     # Relative to the API origin; versioned by content so browsers can cache it forever.
     thumbnail_url: str | None = None
+    preview_url: str | None = None
+    has_raw: bool = False
+    is_paired: bool = False
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -120,7 +123,13 @@ class AssetSummary(_Orm):
     def from_asset(cls, asset: MediaAsset) -> "AssetSummary":
         out = cls.model_validate(asset)
         out.thumbnail_url = thumbnail_url(asset)
+        out.preview_url = preview_url(asset)
         out.location = effective_location(asset)
+        roles = {f.role for f in asset.files}
+        out.has_raw = MediaFileRole.RAW_ORIGINAL in roles
+        out.is_paired = out.has_raw and any(
+            f.role == MediaFileRole.ORIGINAL and f.mime_type == "image/jpeg" for f in asset.files
+        )
         return out
 
 
@@ -300,3 +309,9 @@ def thumbnail_url(asset: MediaAsset) -> str | None:
     if not asset.thumbnail_sha256:
         return None
     return f"/api/v1/assets/{asset.id}/thumbnail?v={asset.thumbnail_sha256[:16]}"
+
+
+def preview_url(asset: MediaAsset) -> str | None:
+    if not asset.preview_sha256:
+        return None
+    return f"/api/v1/assets/{asset.id}/preview?v={asset.preview_sha256[:16]}"

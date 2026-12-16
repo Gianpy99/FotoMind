@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # A worker holding a job longer than this without a heartbeat loses it to the next claim.
     job_stale_after_s: int = 900
     thumbnail_max_bytes: int = 2 * 1024 * 1024
+    preview_max_bytes: int = 5 * 1024 * 1024
 
     # Local stand-in for the portal Remote-User header; ignored when APP_ENV=production.
     dev_user: str | None = "dev"
@@ -61,6 +62,10 @@ class Settings(BaseSettings):
     @property
     def thumbnails_dir(self) -> Path:
         return self.data_dir / "thumbnails"
+
+    @property
+    def previews_dir(self) -> Path:
+        return self.data_dir / "previews"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

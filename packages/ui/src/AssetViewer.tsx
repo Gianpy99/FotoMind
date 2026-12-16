@@ -63,8 +63,11 @@ export function AssetViewer({
         >
           <ChevronLeft aria-hidden="true" />
         </button>
-        {asset.thumbnail_url ? (
-          <img src={client.url(asset.thumbnail_url)} alt={asset.display_name} />
+        {(asset.preview_url ?? asset.thumbnail_url) ? (
+          <img
+            src={client.url((asset.preview_url ?? asset.thumbnail_url)!)}
+            alt={asset.display_name}
+          />
         ) : (
           <div className="fm-tile-placeholder">No preview yet</div>
         )}

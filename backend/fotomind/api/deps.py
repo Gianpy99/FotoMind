@@ -41,6 +41,13 @@ def get_thumbnail_store(settings: SettingsDep) -> ThumbnailStore:
 ThumbsDep = Annotated[ThumbnailStore, Depends(get_thumbnail_store)]
 
 
+def get_preview_store(settings: SettingsDep) -> ThumbnailStore:
+    return ThumbnailStore(settings.previews_dir)
+
+
+PreviewsDep = Annotated[ThumbnailStore, Depends(get_preview_store)]
+
+
 def require_worker(request: Request, user: UserDep, settings: SettingsDep) -> CurrentUser:
     """Worker endpoints need portal auth (Caddy) plus the shared worker token.
 

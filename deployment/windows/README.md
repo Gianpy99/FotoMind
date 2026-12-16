@@ -69,8 +69,10 @@ What a scan does:
   case-insensitive. Files already catalogued that become excluded are removed from the
   library on the next scan (the originals are untouched).
 - New or changed files (by size + mtime) are hashed (SHA-256). EXIF/video metadata is
-  extracted and a 512 px JPEG thumbnail is uploaded to the Pi. Originals never leave the
-  PC.
+  extracted and both a 512 px grid thumbnail and a 1600 px viewer preview JPEG are uploaded to
+  the Pi. Originals never leave the PC.
+- Same-folder, same-name RAW+JPEG pairs (e.g. `IMG_1234.CR2` + `IMG_1234.JPG`) are grouped
+  under one library item (`RAW+JPG`).
 - Unchanged files are only confirmed, so re-scans are fast.
 - Files that disappeared are marked `missing`. If the whole root is unreachable (e.g. a
   disconnected disk), it is marked `offline` and nothing is deleted.
@@ -80,7 +82,17 @@ What a scan does:
 Install the media libraries once with `pip install -r requirements-worker.txt` (Pillow,
 rawpy/LibRaw, ExifRead and PyAV; all ship wheels for Windows).
 
+## Autostart at logon (Task Scheduler)
+
+To keep the worker running quietly in the background whenever you sign in to Windows (no
+admin rights needed):
+
+```powershell
+.\scripts\install-worker-autostart.ps1 -StartNow   # register and start now
+.\scripts\install-worker-autostart.ps1 -Status     # check state + recent .data\worker.log
+.\scripts\install-worker-autostart.ps1 -Uninstall  # stop and remove the task
+```
+
 ## Planned
 
-- RAW+JPEG pairing, larger previews and full-resolution viewing served from the PC.
-- Running as a scheduled task or service (`nssm` or Task Scheduler "at logon").
+- Full-resolution viewing served directly from the PC.
