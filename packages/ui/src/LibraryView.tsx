@@ -469,7 +469,24 @@ export function LibraryView({
     onCatalogChanged?.();
   }
 
-  const groups = useMemo(() => groupItems(items, groupBy), [items, groupBy]);
+  const smartActive = smartSearch && query.trim() !== "";
+  const groups = useMemo(
+    () =>
+      smartActive
+        ? items.length
+          ? [
+              {
+                key: "smart-results",
+                label: "Best matches",
+                depth: 0,
+                items: items.map((asset, index) => ({ asset, index })),
+                children: [],
+              },
+            ]
+          : []
+        : groupItems(items, groupBy),
+    [items, groupBy, smartActive],
+  );
   const activeFilters = (filters.tag ? 1 : 0) + (filters.camera ? 1 : 0) + (filters.year ? 1 : 0);
   const filtered = query.trim() !== "" || filters.minRating > 0 || activeFilters > 0;
   const tagNames = facets?.tags.map((t) => t.value) ?? [];
@@ -571,7 +588,7 @@ export function LibraryView({
             <Sparkles aria-hidden="true" />
             <span>
               {searchMeta.semanticUsed
-                ? "Smart search · visual + keywords"
+                ? "Smart search · visual + keywords (best matches first)"
                 : "Smart search · keywords only (index photos in Sources for visual matching)"}
             </span>
             {searchMeta.parsed.provider === "openai_compat" && (

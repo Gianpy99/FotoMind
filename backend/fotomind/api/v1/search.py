@@ -24,8 +24,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/search", tags=["search"])
 
 SearchMode = Literal["hybrid", "semantic", "keyword"]
-# SigLIP 2 uses sigmoid contrastive loss: good matches typically score ~0.08..0.25.
-MIN_SEMANTIC_SCORE = 0.05
+# SigLIP 2 uses sigmoid contrastive loss: good matches typically score ~0.09..0.25.
+# Keep hits >= 0.08 and within 82% of the top match so generic words don't return everything.
+MIN_SEMANTIC_SCORE = 0.08
+MIN_SEMANTIC_RATIO = 0.82
 
 
 class SearchStatus(BaseModel):
@@ -200,6 +202,7 @@ def semantic_search(
                     q_vec,
                     [(aid, vec) for aid, vec in candidates],
                     min_score=MIN_SEMANTIC_SCORE,
+                    min_ratio=MIN_SEMANTIC_RATIO,
                     limit=limit,
                 )
                 semantic_scores = dict(ranked)

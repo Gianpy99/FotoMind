@@ -34,6 +34,7 @@ def rank_embeddings(
     candidates: Sequence[tuple[uuid.UUID, bytes]],
     *,
     min_score: float = 0.0,
+    min_ratio: float = 0.0,
     limit: int = 100,
 ) -> list[tuple[uuid.UUID, float]]:
     """Rank (asset_id, packed_vector) pairs by cosine similarity to ``query``."""
@@ -52,10 +53,12 @@ def rank_embeddings(
     matrix = np.vstack(rows)
     scores = matrix @ q
     order = np.argsort(-scores)
+    top_score = float(scores[order[0]])
+    cutoff = max(min_score, top_score * min_ratio) if min_ratio > 0 else min_score
     results: list[tuple[uuid.UUID, float]] = []
     for idx in order:
         score = float(scores[idx])
-        if score < min_score:
+        if score < cutoff:
             break
         results.append((valid_ids[int(idx)], round(score, 4)))
         if len(results) >= limit:
