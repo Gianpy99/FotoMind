@@ -1241,6 +1241,328 @@
         }
       }
     },
+    "/api/v1/search/status": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Search Status",
+        "operationId": "search_status_api_v1_search_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/reindex": {
+      "post": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Trigger Reindex",
+        "description": "Queue an embed_library job for the PC worker; with force=true, clears old vectors first.",
+        "operationId": "trigger_reindex_api_v1_search_reindex_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReindexRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/semantic": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Semantic Search",
+        "description": "Hybrid semantic (SigLIP 2) + keyword search, with optional AI query understanding.",
+        "operationId": "semantic_search_api_v1_search_semantic_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "hybrid",
+                "semantic",
+                "keyword"
+              ],
+              "type": "string",
+              "default": "hybrid",
+              "title": "Mode"
+            }
+          },
+          {
+            "name": "use_ai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Use Ai"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 60,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "asset_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssetType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Type"
+            }
+          },
+          {
+            "name": "availability",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Availability"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Availability"
+            }
+          },
+          {
+            "name": "storage_root_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Storage Root Id"
+            }
+          },
+          {
+            "name": "min_rating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 5,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Rating"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "name": "album_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Album Id"
+            }
+          },
+          {
+            "name": "camera",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Camera"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "located",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Located"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemanticSearchPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/storage-roots": {
       "get": {
         "tags": [
@@ -1846,6 +2168,118 @@
           "content": {
             "image/jpeg": {
               "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/embeddings/pending": {
+      "get": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Pending Embeddings",
+        "description": "Assets that have a thumbnail but no semantic embedding for ``model_id`` yet.",
+        "operationId": "pending_embeddings_api_v1_worker_embeddings_pending_get",
+        "parameters": [
+          {
+            "name": "model_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Model Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingEmbedding"
+                  },
+                  "title": "Response Pending Embeddings Api V1 Worker Embeddings Pending Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/assets/{asset_id}/embedding": {
+      "put": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Upload Embedding",
+        "operationId": "upload_embedding_api_v1_worker_assets__asset_id__embedding_put",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddingUpload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingStored"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
             }
           }
         }
@@ -2926,6 +3360,55 @@
         ],
         "title": "DatabaseHealth"
       },
+      "EmbeddingStored": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "dim": {
+            "type": "integer",
+            "title": "Dim"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "model_id",
+          "dim"
+        ],
+        "title": "EmbeddingStored"
+      },
+      "EmbeddingUpload": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Model Id"
+          },
+          "vector": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 4096,
+            "minItems": 16,
+            "title": "Vector"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "vector"
+        ],
+        "title": "EmbeddingUpload"
+      },
       "FacetValue": {
         "properties": {
           "value": {
@@ -3876,6 +4359,132 @@
         "title": "MetadataEdit",
         "description": "Omitted fields are unchanged; an empty string clears a text field."
       },
+      "ParsedSearchQuery": {
+        "properties": {
+          "semantic_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Query"
+          },
+          "keyword_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword Query"
+          },
+          "min_rating": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Rating"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To"
+          },
+          "asset_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "none",
+              "openai_compat",
+              "fallback"
+            ],
+            "title": "Provider",
+            "default": "none"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "title": "ParsedSearchQuery"
+      },
+      "PendingEmbedding": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "title": "Thumbnail Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "thumbnail_url"
+        ],
+        "title": "PendingEmbedding"
+      },
       "PlaceOut": {
         "properties": {
           "name": {
@@ -4015,6 +4624,17 @@
         ],
         "title": "RegisterRoot"
       },
+      "ReindexRequest": {
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ReindexRequest"
+      },
       "RelocateRoot": {
         "properties": {
           "path": {
@@ -4042,6 +4662,112 @@
         ],
         "title": "RelocateRoot",
         "description": "The folder moved (new drive letter, renamed parent): keep its catalogue, change the path."
+      },
+      "SearchStatus": {
+        "properties": {
+          "semantic_enabled": {
+            "type": "boolean",
+            "title": "Semantic Enabled"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "indexed": {
+            "type": "integer",
+            "title": "Indexed"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "ai_parser_enabled": {
+            "type": "boolean",
+            "title": "Ai Parser Enabled"
+          },
+          "ai_parser_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Parser Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semantic_enabled",
+          "model_id",
+          "indexed",
+          "total",
+          "ai_parser_enabled"
+        ],
+        "title": "SearchStatus"
+      },
+      "SemanticSearchHit": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetSummary"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "semantic",
+              "keyword",
+              "both"
+            ],
+            "title": "Match"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset",
+          "score",
+          "match"
+        ],
+        "title": "SemanticSearchHit"
+      },
+      "SemanticSearchPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SemanticSearchHit"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "semantic_used": {
+            "type": "boolean",
+            "title": "Semantic Used"
+          },
+          "parsed": {
+            "$ref": "#/components/schemas/ParsedSearchQuery"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "model_id",
+          "semantic_used",
+          "parsed"
+        ],
+        "title": "SemanticSearchPage"
       },
       "StorageRootOut": {
         "properties": {

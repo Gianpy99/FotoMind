@@ -5,7 +5,7 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
 
 ## EPIC 0: Decisions and environment
 
-- ⬜ 0.1 Confirm Windows host CPU/GPU/RAM and NVMe cache space
+- ✅ 0.1 Confirm Windows host CPU/GPU/RAM and NVMe cache space (i7-14700KF, 64 GB RAM, NVIDIA GTX 1660 SUPER 6 GB)
 - 🟡 0.2 Record versions (dev: Python 3.13, Node 22, Docker 28; Pi: Debian 12 aarch64)
 - ✅ 0.3 Inspect the Pi: Debian 12, PostgreSQL 15 native on **5432**, 8 GB RAM, NVMe
 - ✅ 0.4 Validate DB access from the container (`pg_hba` for the Docker subnet) and the firewall
@@ -82,9 +82,13 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
 
 ## EPIC 5: Search
 
-✅ 5.1 Metadata query API (`/assets?q=…` + facets) · 🟡 5.2 Full-text/trigram (ILIKE over name, title,
-description, place, camera, lens, path, tags with `pg_trgm` indexes; ranking todo) · ⬜ 5.3 Embedding benchmark · 5.4 Embedding worker ·
-5.5 Vector storage/search · 5.6 Semantic search UI · 5.7 Reindex strategy
+- ✅ 5.1 Metadata query API (`/assets?q=…` + facets)
+- ✅ 5.2 Full-text/trigram (`ILIKE` over name, title, description, place, camera, lens, path, tags with `pg_trgm` indexes) + hybrid semantic/keyword ranking
+- ✅ 5.3 Embedding benchmark (multilingual SigLIP 2 ONNX `onnx-community/siglip2-base-patch16-224-ONNX`: 768-dim, ~91 ms/img, ~53 ms/query, Italian + English)
+- ✅ 5.4 Embedding worker (`embed_library` job + `fotomind-worker embed`, embeds from 512 px thumbnails)
+- ✅ 5.5 Vector storage/search (portable `asset_embedding` `BYTEA` table + NumPy cosine ranking; no `pgvector` required, ADR-0006)
+- ✅ 5.6 Semantic search UI (**Smart search** toggle in Library + opt-in OpenAI-compatible/Ollama AI query parser, ADR-0005)
+- ✅ 5.7 Reindex strategy (model-versioned `asset_embedding` PK + **Index now** / **Re-index all** in Sources & jobs)
 
 ## EPIC 6: RAW and conventional development
 

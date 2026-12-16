@@ -80,3 +80,15 @@ After changing API routes, regenerate the client: `.\scripts\generate-api.ps1`.
 - A photo's position is, in order: one set by hand ("Edit info"), the file's GPS, then a tag the
   family confirmed as a place on the Map page. Edits live in the catalogue only; originals are never
   written to.
+
+## Smart search (semantic + optional AI query parser)
+
+- Local semantic search uses **SigLIP 2 ONNX** (`onnx-community/siglip2-base-patch16-224-ONNX`,
+  multilingual Italian + English). Models download lazily into `DATA_DIR/models` on first use.
+- Index photos from **Sources & jobs → Smart search → Index now** (or `fotomind-worker embed`),
+  then toggle **Smart search** next to any search query in the Library.
+- Optional AI query understanding (turns natural queries like _"best Rome photos summer 2020"_
+  into filters + visual search; disabled by default per ADR-0005): set `AI_QUERY_API_URL`
+  (OpenAI-compatible endpoint or local Ollama, e.g. `http://<pc>:11434/v1`), `AI_QUERY_MODEL`
+  (default `gpt-4o-mini`), and `AI_QUERY_API_KEY` (if required). Only the search text is sent;
+  photos and file paths never leave the system.

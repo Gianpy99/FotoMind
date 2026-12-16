@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from fotomind.api.auth import CurrentUser, UserDep
 from fotomind.config import Settings
 from fotomind.infrastructure.db.session import get_engine
+from fotomind.modules.ai.embeddings import EmbeddingProvider, Siglip2OnnxProvider
 from fotomind.modules.storage.thumbnails import ThumbnailStore
 
 WORKER_TOKEN_HEADER = "X-FotoMind-Worker-Token"
@@ -46,6 +47,20 @@ def get_preview_store(settings: SettingsDep) -> ThumbnailStore:
 
 
 PreviewsDep = Annotated[ThumbnailStore, Depends(get_preview_store)]
+
+
+def get_embedder(request: Request, settings: SettingsDep) -> EmbeddingProvider:
+    """One lazy ONNX embedder per app instance so the text encoder stays warm in RAM."""
+    cached = getattr(request.app.state, "embedder", None)
+    if cached is None or cached.model_id != settings.semantic_model_id:
+        cached = Siglip2OnnxProvider(
+            cache_dir=settings.models_dir, model_id=settings.semantic_model_id
+        )
+        request.app.state.embedder = cached
+    return cached
+
+
+EmbedderDep = Annotated[EmbeddingProvider, Depends(get_embedder)]
 
 
 def require_worker(request: Request, user: UserDep, settings: SettingsDep) -> CurrentUser:

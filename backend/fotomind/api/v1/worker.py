@@ -10,14 +10,20 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import exists, select
 
 from fotomind.api.deps import DbDep, PreviewsDep, SettingsDep, ThumbsDep, WorkerDep
-from fotomind.api.v1.schemas import JobOut, StorageRootOut
+from fotomind.api.v1.schemas import JobOut, StorageRootOut, thumbnail_url
 from fotomind.api.v1.storage import roots_with_counts
 from fotomind.application import jobs as job_service
 from fotomind.domain.enums import JobStatus, JobType
-from fotomind.infrastructure.db.models import Job, MediaAsset, MediaFile, StorageRoot
+from fotomind.infrastructure.db.models import (
+    AssetEmbedding,
+    Job,
+    MediaAsset,
+    MediaFile,
+    StorageRoot,
+)
 from fotomind.modules.library.ingest import (
     IngestBatch,
     IngestResult,
@@ -25,6 +31,7 @@ from fotomind.modules.library.ingest import (
     ingest_batch,
     mark_root_offline,
 )
+from fotomind.modules.search.vectors import pack_vector
 from fotomind.modules.storage.thumbnails import InvalidThumbnailError
 
 logger = logging.getLogger(__name__)
@@ -84,6 +91,22 @@ class CompleteReport(BaseModel):
 
 class ThumbnailStored(BaseModel):
     sha256: str
+
+
+class PendingEmbedding(BaseModel):
+    asset_id: uuid.UUID
+    thumbnail_url: str
+
+
+class EmbeddingUpload(BaseModel):
+    model_id: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    vector: Annotated[list[float], Field(min_length=16, max_length=4096)]
+
+
+class EmbeddingStored(BaseModel):
+    asset_id: uuid.UUID
+    model_id: str
+    dim: int
 
 
 def _root_or_404(db: DbDep, root_id: uuid.UUID) -> StorageRoot:
@@ -243,6 +266,56 @@ async def upload_preview(
     asset.preview_sha256 = sha
     db.commit()
     return ThumbnailStored(sha256=sha)
+
+
+@router.get("/embeddings/pending", response_model=list[PendingEmbedding])
+def pending_embeddings(
+    model_id: Annotated[str, StringConstraints(min_length=1, max_length=120)],
+    db: DbDep,
+    _worker: WorkerDep,
+    limit: int = 50,
+) -> list[PendingEmbedding]:
+    """Assets that have a thumbnail but no semantic embedding for ``model_id`` yet."""
+    capped = max(1, min(limit, 200))
+    already = exists().where(
+        AssetEmbedding.asset_id == MediaAsset.id, AssetEmbedding.model_id == model_id
+    )
+    rows = db.scalars(
+        select(MediaAsset)
+        .where(MediaAsset.thumbnail_sha256.is_not(None), ~already)
+        .order_by(MediaAsset.sort_at.desc(), MediaAsset.id.desc())
+        .limit(capped)
+    )
+    out: list[PendingEmbedding] = []
+    for asset in rows:
+        url = thumbnail_url(asset)
+        if url:
+            out.append(PendingEmbedding(asset_id=asset.id, thumbnail_url=url))
+    return out
+
+
+@router.put("/assets/{asset_id}/embedding", response_model=EmbeddingStored)
+def upload_embedding(
+    asset_id: uuid.UUID, body: EmbeddingUpload, db: DbDep, _worker: WorkerDep
+) -> EmbeddingStored:
+    asset = db.get(MediaAsset, asset_id)
+    if asset is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Asset not found")
+    try:
+        blob = pack_vector(body.vector)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    row = db.get(AssetEmbedding, (asset_id, body.model_id))
+    if row is None:
+        row = AssetEmbedding(
+            asset_id=asset_id, model_id=body.model_id, dim=len(body.vector), vector=blob
+        )
+        db.add(row)
+    else:
+        row.dim = len(body.vector)
+        row.vector = blob
+    db.commit()
+    return EmbeddingStored(asset_id=asset_id, model_id=body.model_id, dim=len(body.vector))
 
 
 @router.post(

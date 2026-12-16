@@ -55,6 +55,33 @@ class WorkerApi:
         )
         self._json(resp)
 
+    def pending_embeddings(self, model_id: str, limit: int = 50) -> list[dict]:
+        resp = self.client.get(
+            "/api/v1/worker/embeddings/pending",
+            params={"model_id": model_id, "limit": limit},
+        )
+        return self._json(resp)
+
+    def put_embedding(self, asset_id: str, model_id: str, vector: list[float]) -> dict:
+        resp = self.client.put(
+            f"/api/v1/worker/assets/{asset_id}/embedding",
+            json={"model_id": model_id, "vector": vector},
+        )
+        return self._json(resp)
+
+    def get_bytes(self, url: str) -> bytes:
+        resp = self.client.get(url)
+        if resp.is_error:
+            raise httpx.HTTPStatusError(
+                f"GET {url} -> {resp.status_code}: {resp.text[:200]}",
+                request=resp.request,
+                response=resp,
+            )
+        return resp.content
+
+    def queue_embed(self, force: bool = False) -> dict:
+        return self._json(self.client.post("/api/v1/search/reindex", json={"force": force}))
+
     def queue_scan(self, root_id: str) -> dict:
         return self._json(self.client.post(f"/api/v1/storage-roots/{root_id}/scan"))
 

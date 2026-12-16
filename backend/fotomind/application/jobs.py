@@ -47,6 +47,32 @@ def queue_scan(session: Session, root: StorageRoot, requested_by: str | None) ->
     return job
 
 
+def queue_embed(session: Session, model_id: str, force: bool, requested_by: str | None) -> Job:
+    """Queue a semantic-embedding job unless one is already queued or running."""
+    existing = session.scalar(
+        select(Job)
+        .where(Job.job_type == JobType.EMBED_LIBRARY, Job.status.in_(ACTIVE))
+        .order_by(Job.created_at)
+        .limit(1)
+    )
+    if existing is not None:
+        return existing
+    job = Job(
+        job_type=JobType.EMBED_LIBRARY,
+        status=JobStatus.QUEUED,
+        host=None,
+        storage_root_id=None,
+        params={"model_id": model_id, "force": force},
+        result={},
+        progress_done=0,
+        attempts=0,
+        requested_by=requested_by,
+    )
+    session.add(job)
+    session.flush()
+    return job
+
+
 def claim_next(
     session: Session,
     host: str,
@@ -55,15 +81,15 @@ def claim_next(
     stale_after: timedelta,
     job_types: list[str] | None = None,
 ) -> Job | None:
-    """Atomically hand the oldest runnable job for ``host`` to ``worker_id``.
+    """Atomically hand the oldest runnable job for ``host`` (or any host) to ``worker_id``.
 
     Running jobs whose heartbeat is older than ``stale_after`` are re-claimed, so a crashed or
-    rebooted PC resumes its work (scans are idempotent).
+    rebooted PC resumes its work (scans and embedding jobs are idempotent).
     """
     query = (
         select(Job)
         .where(
-            Job.host == host,
+            or_(Job.host == host, Job.host.is_(None)),
             or_(
                 Job.status == JobStatus.QUEUED,
                 (Job.status == JobStatus.RUNNING) & (Job.heartbeat_at < now - stale_after),

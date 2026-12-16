@@ -197,6 +197,30 @@ function makeClient(overrides: Partial<FotoMindClient> = {}): FotoMindClient {
     deleteAlbum: async () => undefined,
     addToAlbum: async () => album,
     removeFromAlbum: async () => ({ ...album, asset_count: 0 }),
+    searchStatus: async () => ({
+      semantic_enabled: true,
+      model_id: "onnx-community/siglip2-base-patch16-224-ONNX",
+      indexed: 2,
+      total: 2,
+      ai_parser_enabled: false,
+      ai_parser_model: null,
+    }),
+    triggerReindex: async () => ({
+      ...queuedJob,
+      job_type: "embed_library",
+      storage_root_id: null,
+    }),
+    semanticSearch: async (params) => ({
+      items: [{ asset: asset(1), score: 0.21, match: "semantic" }],
+      total: 1,
+      model_id: "onnx-community/siglip2-base-patch16-224-ONNX",
+      semantic_used: true,
+      parsed: {
+        semantic_query: params.q,
+        keyword_query: params.q,
+        provider: "none",
+      },
+    }),
     url: (path) => path,
     ...overrides,
   };
@@ -383,6 +407,50 @@ describe("AppShell", () => {
     const dialog = await screen.findByRole("dialog", { name: "IMG_1.JPG" });
     const img = within(dialog).getByRole("img", { name: "IMG_1.JPG" }) as HTMLImageElement;
     expect(img.getAttribute("src")).toBe("/api/v1/assets/a1/preview?v=big");
+  });
+
+  it("toggles Smart search on a query and queues re-indexing from Sources", async () => {
+    const semanticSearch = vi.fn<FotoMindClient["semanticSearch"]>(async () => ({
+      items: [{ asset: asset(1), score: 0.22, match: "semantic" }],
+      total: 1,
+      model_id: "onnx-community/siglip2-base-patch16-224-ONNX",
+      semantic_used: true,
+      parsed: {
+        semantic_query: "tramonto",
+        min_rating: 4,
+        place: "Rome",
+        provider: "openai_compat",
+        model: "gpt-4o-mini",
+      },
+    }));
+    const triggerReindex = vi.fn<FotoMindClient["triggerReindex"]>(async () => ({
+      ...queuedJob,
+      job_type: "embed_library",
+      storage_root_id: null,
+    }));
+    render(<AppShell client={makeClient({ semanticSearch, triggerReindex })} surface="web" />);
+    await screen.findByTitle("IMG_1.jpg");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+      target: { value: "tramonto a Roma" },
+    });
+    const smartBtn = await screen.findByRole("button", { name: "Smart search" });
+    fireEvent.click(smartBtn);
+    await waitFor(() =>
+      expect(semanticSearch).toHaveBeenCalledWith(
+        expect.objectContaining({ q: "tramonto a Roma", mode: "hybrid" }),
+      ),
+    );
+    const banner = await screen.findByRole("status");
+    expect(within(banner).getByText(/visual \+ keywords/i)).toBeTruthy();
+    expect(within(banner).getByText("4+ ★")).toBeTruthy();
+    expect(within(banner).getByText("Rome")).toBeTruthy();
+
+    // Open Sources & trigger Smart search indexing.
+    fireEvent.click(screen.getByRole("button", { name: "Sources & jobs" }));
+    const indexBtn = await screen.findByRole("button", { name: "Index now" });
+    fireEvent.click(indexBtn);
+    await waitFor(() => expect(triggerReindex).toHaveBeenCalledWith(false));
   });
 
   it("groups by day or week and selects a whole section, loading the rest of it", async () => {

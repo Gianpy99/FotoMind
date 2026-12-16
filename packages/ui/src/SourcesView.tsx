@@ -1,6 +1,12 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
-import type { FotoMindClient, Job, StorageRoot, SystemStatus } from "@fotomind/api-client";
-import { Pencil, RefreshCw, Square } from "lucide-react";
+import type {
+  FotoMindClient,
+  Job,
+  SearchStatus,
+  StorageRoot,
+  SystemStatus,
+} from "@fotomind/api-client";
+import { Pencil, RefreshCw, Sparkles, Square } from "lucide-react";
 import { errorMessage, formatDate } from "./format";
 
 const ACTIVE_POLL_MS = 3000;
@@ -71,15 +77,21 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
   const [roots, setRoots] = useState<StorageRoot[] | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [status, setStatus] = useState<SystemStatus | null>(null);
+  const [searchInfo, setSearchInfo] = useState<SearchStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
 
   const refresh = useCallback(
     () =>
-      Promise.all([client.listRoots(), client.listJobs(20)]).then(
-        ([r, j]) => {
+      Promise.all([
+        client.listRoots(),
+        client.listJobs(20),
+        client.searchStatus().catch(() => null),
+      ]).then(
+        ([r, j, s]) => {
           setRoots(r);
           setJobs(j);
+          if (s) setSearchInfo(s);
           setError(null);
         },
         (err: unknown) => setError(errorMessage(err)),
@@ -117,8 +129,11 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
     await refresh();
   }
 
-  const rootLabel = (id: string | null | undefined) =>
-    roots?.find((r) => r.id === id)?.label ?? "—";
+  const jobTargetLabel = (job: Job) => {
+    if (job.job_type === "embed_library") return "Smart search index";
+    return roots?.find((r) => r.id === job.storage_root_id)?.label ?? "—";
+  };
+  const embeddingBusy = jobs.some((j) => isActive(j) && j.job_type === "embed_library");
 
   return (
     <section className="fm-page fm-sources" aria-labelledby="fm-sources-title">
@@ -222,6 +237,46 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
         </table>
       )}
 
+      {searchInfo && (
+        <>
+          <h2 className="fm-subtitle">Smart search</h2>
+          <div className="fm-card fm-search-index">
+            <div>
+              <strong>
+                {searchInfo.indexed} of {searchInfo.total} items indexed
+              </strong>
+              <div className="fm-muted fm-small">
+                Model: <code>{searchInfo.model_id}</code> · AI query parser:{" "}
+                {searchInfo.ai_parser_enabled
+                  ? `enabled (${searchInfo.ai_parser_model})`
+                  : "off (local semantic search only)"}
+              </div>
+            </div>
+            <div className="fm-inline-form">
+              <button
+                type="button"
+                className="fm-btn fm-btn-primary"
+                disabled={embeddingBusy || searchInfo.total === 0}
+                onClick={() => void act(() => client.triggerReindex(false))}
+              >
+                <Sparkles aria-hidden="true" />
+                {embeddingBusy ? "Indexing…" : "Index now"}
+              </button>
+              {searchInfo.indexed > 0 && (
+                <button
+                  type="button"
+                  className="fm-btn fm-btn-ghost"
+                  disabled={embeddingBusy}
+                  onClick={() => void act(() => client.triggerReindex(true))}
+                >
+                  Re-index all
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
       <h2 className="fm-subtitle">Jobs</h2>
       {jobs.length === 0 ? (
         <p className="fm-muted">No jobs yet.</p>
@@ -240,7 +295,7 @@ export function SourcesView({ client }: { client: FotoMindClient }) {
           <tbody>
             {jobs.map((job) => (
               <tr key={job.id}>
-                <td>{rootLabel(job.storage_root_id)}</td>
+                <td>{jobTargetLabel(job)}</td>
                 <td>
                   <span className={`fm-status fm-status-${job.status}`}>{job.status}</span>
                 </td>

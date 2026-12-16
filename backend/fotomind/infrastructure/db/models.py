@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     String,
     Table,
@@ -249,3 +250,21 @@ class AlbumAsset(Base):
     )
 
     album: Mapped[Album] = relationship(back_populates="items")
+
+
+class AssetEmbedding(Base):
+    """Portable semantic vector per (asset, model) (ADR-0006: no pgvector required)."""
+
+    __tablename__ = "asset_embedding"
+    __table_args__ = (Index("ix_asset_embedding_model", "model_id"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("media_asset.id", ondelete="CASCADE"), primary_key=True
+    )
+    model_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    dim: Mapped[int] = mapped_column(Integer)
+    # Little-endian float32 L2-normalised vector (dim * 4 bytes).
+    vector: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

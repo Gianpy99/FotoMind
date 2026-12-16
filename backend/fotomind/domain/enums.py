@@ -62,3 +62,4 @@ class ProcessingLocation(StrEnum):
 
 class JobType(StrEnum):
     SCAN_ROOT = "scan_root"
+    EMBED_LIBRARY = "embed_library"

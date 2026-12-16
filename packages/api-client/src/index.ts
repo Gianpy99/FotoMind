@@ -38,6 +38,10 @@ export type TagPlaceDecision = Omit<Schemas["TagPlaceDecision"], "place"> & {
 };
 export type MapPoint = Schemas["MapPoint"];
 export type MapPoints = Schemas["MapPoints"];
+export type SearchStatus = Schemas["SearchStatus"];
+export type SemanticSearchHit = Schemas["SemanticSearchHit"];
+export type SemanticSearchPage = Schemas["SemanticSearchPage"];
+export type ParsedSearchQuery = Schemas["ParsedSearchQuery"];
 export type AlbumCreate = WithOptional<Schemas["AlbumCreate"], "asset_ids">;
 export type AlbumUpdate = Schemas["AlbumUpdate"];
 export type StorageRootUpdate = Schemas["StorageRootUpdate"];
@@ -67,6 +71,12 @@ export interface ListAssetsParams {
 
 /** The library filters (no paging) used by the map. */
 export type MapParams = Omit<ListAssetsParams, "limit" | "cursor" | "sort">;
+
+export interface SemanticSearchParams extends Omit<ListAssetsParams, "cursor" | "sort" | "q"> {
+  q: string;
+  mode?: "hybrid" | "semantic" | "keyword";
+  use_ai?: boolean;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -103,6 +113,9 @@ export interface FotoMindClient {
   tagPlaces(): Promise<TagPlaces>;
   decideTagPlace(body: TagPlaceDecision): Promise<TagPlaces>;
   mapAssets(params?: MapParams): Promise<MapPoints>;
+  searchStatus(): Promise<SearchStatus>;
+  triggerReindex(force?: boolean): Promise<Job>;
+  semanticSearch(params: SemanticSearchParams): Promise<SemanticSearchPage>;
   /** Absolute (or origin-relative) URL for an API-relative path such as a thumbnail_url. */
   url(path: string): string;
 }
@@ -185,6 +198,9 @@ export function createClient(baseUrl = "", fetchImpl: typeof fetch = fetch): Fot
     tagPlaces: () => get<TagPlaces>("/api/v1/places/tags"),
     decideTagPlace: (body) => request<TagPlaces>("PUT", "/api/v1/places/tags", body),
     mapAssets: (params = {}) => get<MapPoints>(`/api/v1/map/assets${query(params)}`),
+    searchStatus: () => get<SearchStatus>("/api/v1/search/status"),
+    triggerReindex: (force = false) => post<Job>("/api/v1/search/reindex", { force }),
+    semanticSearch: (params) => get<SemanticSearchPage>(`/api/v1/search/semantic${query(params)}`),
     url: (path) => `${root}${path}`,
   };
 }

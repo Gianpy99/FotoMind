@@ -28,8 +28,18 @@ class Settings(BaseSettings):
     database_connect_timeout_s: int = 5
     run_migrations_on_startup: bool = True
 
-    # Persistent data (thumbnails/previews cache, manifests). /app/data in the container.
+    # Persistent data (thumbnails/previews cache, models, manifests). /app/data in the container.
     data_dir: Path = Path("./.data")
+
+    # Semantic search (local multilingual SigLIP2 ONNX, lazy-downloaded to data_dir/models).
+    semantic_search_enabled: bool = True
+    semantic_model_id: str = "onnx-community/siglip2-base-patch16-224-ONNX"
+
+    # Optional AI query parser (OpenAI-compatible or local Ollama; off by default, ADR-0005).
+    ai_query_api_url: str | None = None
+    ai_query_api_key: SecretStr | None = None
+    ai_query_model: str = "gpt-4o-mini"
+    ai_query_timeout_s: float = 8.0
 
     # Shared secret the PC worker sends as X-FotoMind-Worker-Token, on top of portal auth.
     # Required in production (worker endpoints are disabled without it); optional elsewhere.
@@ -67,6 +77,10 @@ class Settings(BaseSettings):
     def previews_dir(self) -> Path:
         return self.data_dir / "previews"
 
+    @property
+    def models_dir(self) -> Path:
+        return self.data_dir / "models"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:
@@ -74,11 +88,19 @@ class Settings(BaseSettings):
             return [v.strip() for v in value.split(",") if v.strip()]
         return value
 
-    @field_validator("worker_token", mode="before")
+    @field_validator("worker_token", "ai_query_api_key", mode="before")
     @classmethod
     def _blank_token_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    @field_validator("ai_query_api_url", mode="before")
+    @classmethod
+    def _blank_url_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip().rstrip("/")
+            return stripped or None
         return value
 
     @field_validator("database_url", mode="before")

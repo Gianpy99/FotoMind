@@ -337,6 +337,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Status */
+        get: operations["search_status_api_v1_search_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Reindex
+         * @description Queue an embed_library job for the PC worker; with force=true, clears old vectors first.
+         */
+        post: operations["trigger_reindex_api_v1_search_reindex_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/semantic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Semantic Search
+         * @description Hybrid semantic (SigLIP 2) + keyword search, with optional AI query understanding.
+         */
+        get: operations["semantic_search_api_v1_search_semantic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage-roots": {
         parameters: {
             query?: never;
@@ -547,6 +604,43 @@ export interface paths {
         get?: never;
         /** Upload Preview */
         put: operations["upload_preview_api_v1_worker_assets__asset_id__preview_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/embeddings/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Embeddings
+         * @description Assets that have a thumbnail but no semantic embedding for ``model_id`` yet.
+         */
+        get: operations["pending_embeddings_api_v1_worker_embeddings_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/assets/{asset_id}/embedding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Embedding */
+        put: operations["upload_embedding_api_v1_worker_assets__asset_id__embedding_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -917,6 +1011,25 @@ export interface components {
             /** Detail */
             detail?: string | null;
         };
+        /** EmbeddingStored */
+        EmbeddingStored: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Model Id */
+            model_id: string;
+            /** Dim */
+            dim: number;
+        };
+        /** EmbeddingUpload */
+        EmbeddingUpload: {
+            /** Model Id */
+            model_id: string;
+            /** Vector */
+            vector: number[];
+        };
         /** FacetValue */
         FacetValue: {
             /** Value */
@@ -1250,6 +1363,40 @@ export interface components {
              */
             revert: ("captured_at" | "location" | "camera_make" | "camera_model" | "lens_model")[];
         };
+        /** ParsedSearchQuery */
+        ParsedSearchQuery: {
+            /** Semantic Query */
+            semantic_query?: string | null;
+            /** Keyword Query */
+            keyword_query?: string | null;
+            /** Min Rating */
+            min_rating?: number | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+            asset_type?: components["schemas"]["AssetType"] | null;
+            /** Place */
+            place?: string | null;
+            /**
+             * Provider
+             * @default none
+             * @enum {string}
+             */
+            provider: "none" | "openai_compat" | "fallback";
+            /** Model */
+            model?: string | null;
+        };
+        /** PendingEmbedding */
+        PendingEmbedding: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Thumbnail Url */
+            thumbnail_url: string;
+        };
         /** PlaceOut */
         PlaceOut: {
             /** Name */
@@ -1295,6 +1442,14 @@ export interface components {
             /** Volume Id */
             volume_id?: string | null;
         };
+        /** ReindexRequest */
+        ReindexRequest: {
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
         /**
          * RelocateRoot
          * @description The folder moved (new drive letter, renamed parent): keep its catalogue, change the path.
@@ -1304,6 +1459,44 @@ export interface components {
             path: string;
             /** Volume Id */
             volume_id?: string | null;
+        };
+        /** SearchStatus */
+        SearchStatus: {
+            /** Semantic Enabled */
+            semantic_enabled: boolean;
+            /** Model Id */
+            model_id: string;
+            /** Indexed */
+            indexed: number;
+            /** Total */
+            total: number;
+            /** Ai Parser Enabled */
+            ai_parser_enabled: boolean;
+            /** Ai Parser Model */
+            ai_parser_model?: string | null;
+        };
+        /** SemanticSearchHit */
+        SemanticSearchHit: {
+            asset: components["schemas"]["AssetSummary"];
+            /** Score */
+            score: number;
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "semantic" | "keyword" | "both";
+        };
+        /** SemanticSearchPage */
+        SemanticSearchPage: {
+            /** Items */
+            items: components["schemas"]["SemanticSearchHit"][];
+            /** Total */
+            total: number;
+            /** Model Id */
+            model_id: string;
+            /** Semantic Used */
+            semantic_used: boolean;
+            parsed: components["schemas"]["ParsedSearchQuery"];
         };
         /** StorageRootOut */
         StorageRootOut: {
@@ -2127,6 +2320,103 @@ export interface operations {
             };
         };
     };
+    search_status_api_v1_search_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchStatus"];
+                };
+            };
+        };
+    };
+    trigger_reindex_api_v1_search_reindex_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReindexRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    semantic_search_api_v1_search_semantic_get: {
+        parameters: {
+            query: {
+                q: string;
+                mode?: "hybrid" | "semantic" | "keyword";
+                use_ai?: boolean;
+                limit?: number;
+                asset_type?: components["schemas"]["AssetType"] | null;
+                availability?: components["schemas"]["Availability"] | null;
+                storage_root_id?: string | null;
+                min_rating?: number | null;
+                tag?: string[] | null;
+                album_id?: string | null;
+                camera?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                located?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemanticSearchPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_roots_api_v1_storage_roots_get: {
         parameters: {
             query?: never;
@@ -2529,6 +2819,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThumbnailStored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pending_embeddings_api_v1_worker_embeddings_pending_get: {
+        parameters: {
+            query: {
+                model_id: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingEmbedding"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_embedding_api_v1_worker_assets__asset_id__embedding_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmbeddingUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbeddingStored"];
                 };
             };
             /** @description Validation Error */

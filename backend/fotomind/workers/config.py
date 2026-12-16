@@ -34,6 +34,7 @@ class WorkerSettings(BaseSettings):
 
     # Working files on the PC's NVMe (PRD 7.1). Originals are never written.
     cache_dir: Path = Path("./.data/worker-cache")
+    semantic_model_id: str = "onnx-community/siglip2-base-patch16-224-ONNX"
 
     @field_validator("api_password", "worker_token", mode="before")
     @classmethod

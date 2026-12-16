@@ -14,6 +14,7 @@ import httpx
 from fotomind.workers.api import WorkerApi
 from fotomind.workers.client import api_client
 from fotomind.workers.config import WorkerSettings, get_worker_settings
+from fotomind.workers.embedder import run_embed_job
 from fotomind.workers.scanner import run_scan_job, volume_id_for
 
 logger = logging.getLogger(__name__)
@@ -105,12 +106,15 @@ def drain(api: WorkerApi, settings: WorkerSettings, worker_id: str) -> int:
     failures = 0
     while (job := api.claim(settings.worker_host, worker_id)) is not None:
         _echo(f"Job {job['id']} ({job['job_type']})")
-        if job["job_type"] != "scan_root":
+        if job["job_type"] not in ("scan_root", "embed_library"):
             api.complete(job["id"], worker_id, False, error="Unsupported job type")
             failures += 1
             continue
         try:
-            done = run_scan_job(api, settings, worker_id, job, echo=_echo)
+            if job["job_type"] == "embed_library":
+                done = run_embed_job(api, settings, worker_id, job, echo=_echo)
+            else:
+                done = run_scan_job(api, settings, worker_id, job, echo=_echo)
         except Exception as exc:
             logger.exception("job.crashed")
             # If even this fails, the API hands the job out again once its heartbeat is stale.
@@ -121,6 +125,15 @@ def drain(api: WorkerApi, settings: WorkerSettings, worker_id: str) -> int:
         _echo(f"  -> {done['status']} {done.get('result') or ''} {done.get('error') or ''}")
         failures += done["status"] != "succeeded"
     return failures
+
+
+def embed(force: bool) -> int:
+    """Queue a semantic-embedding job and run it now."""
+    settings = get_worker_settings()
+    with api_client(settings) as client:
+        api = WorkerApi(client)
+        api.queue_embed(force=force)
+        return 1 if drain(api, settings, _worker_id(settings)) else 0
 
 
 def scan(selector: str | None) -> int:
@@ -179,6 +192,9 @@ def main(argv: list[str] | None = None) -> int:
     scan_p = sub.add_parser("scan", help="scan a storage root now (default: all of this PC)")
     scan_p.add_argument("root", nargs="?", help="root id, label or path")
 
+    embed_p = sub.add_parser("embed", help="index photos for semantic search now")
+    embed_p.add_argument("--force", action="store_true", help="re-index all photos from scratch")
+
     run_p = sub.add_parser("run", help="process jobs queued from the web UI")
     run_p.add_argument("--once", action="store_true", help="drain the queue and exit")
 
@@ -194,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
             return roots_list()
         if args.command == "scan":
             return scan(args.root)
+        if args.command == "embed":
+            return embed(args.force)
         if args.command == "run":
             return run(args.once)
     except httpx.HTTPError as exc:

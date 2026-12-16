@@ -20,6 +20,7 @@ import {
   MousePointerClick,
   Pencil,
   Play,
+  Sparkles,
   X,
 } from "lucide-react";
 import type {
@@ -30,6 +31,7 @@ import type {
   LibraryFacets,
   ListAssetsParams,
   MetadataEdit,
+  ParsedSearchQuery,
 } from "@fotomind/api-client";
 import { AssetInspector, isTyping, type AssetInspectorProps } from "./AssetInspector";
 import { AssetViewer } from "./AssetViewer";
@@ -164,24 +166,45 @@ export function LibraryView({
   const [busy, setBusy] = useState(false);
   const [editingSelection, setEditingSelection] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [smartSearch, setSmartSearch] = useState(false);
+  const [searchMeta, setSearchMeta] = useState<{
+    semanticUsed: boolean;
+    parsed: ParsedSearchQuery;
+  } | null>(null);
 
   const fetchPage = useCallback(
     (cursor: string | null) => {
-      const params: ListAssetsParams = {
+      const trimmed = query.trim();
+      const base: ListAssetsParams = {
         limit: PAGE_SIZE,
-        cursor,
-        q: query.trim() || undefined,
         asset_type: assetType === "all" ? undefined : assetType,
         min_rating: filters.minRating || undefined,
         tag: filters.tag ? [filters.tag] : undefined,
         camera: filters.camera || undefined,
         ...(filters.year ? yearRange(filters.year) : {}),
-        sort: filters.sort,
         album_id: albumId,
       };
-      return client.listAssets(params);
+      if (smartSearch && trimmed && cursor === null) {
+        return client
+          .semanticSearch({ ...base, q: trimmed, mode: "hybrid", use_ai: true })
+          .then((res) => {
+            setSearchMeta({ semanticUsed: res.semantic_used, parsed: res.parsed });
+            return {
+              items: res.items.map((h) => h.asset),
+              total: res.total,
+              next_cursor: null,
+            };
+          });
+      }
+      setSearchMeta(null);
+      return client.listAssets({
+        ...base,
+        cursor,
+        q: trimmed || undefined,
+        sort: filters.sort,
+      });
     },
-    [client, filters, albumId, assetType, query],
+    [client, filters, albumId, assetType, query, smartSearch],
   );
 
   useEffect(() => {
@@ -509,6 +532,18 @@ export function LibraryView({
                 onChange={(n) => applyFilters({ minRating: n })}
               />
             </span>
+            {query.trim() !== "" && (
+              <button
+                type="button"
+                className={smartSearch ? "fm-btn fm-btn-active" : "fm-btn"}
+                aria-pressed={smartSearch}
+                title="Search by visual meaning (Italian/English) and optional AI query understanding"
+                onClick={() => setSmartSearch((s) => !s)}
+              >
+                <Sparkles aria-hidden="true" />
+                Smart search
+              </button>
+            )}
             {filtered && (
               <button type="button" className="fm-btn fm-btn-ghost" onClick={clearFilters}>
                 <X aria-hidden="true" />
@@ -530,6 +565,35 @@ export function LibraryView({
             </label>
           </div>
         </div>
+
+        {smartSearch && query.trim() !== "" && searchMeta && (
+          <div className="fm-smart-banner" role="status">
+            <Sparkles aria-hidden="true" />
+            <span>
+              {searchMeta.semanticUsed
+                ? "Smart search · visual + keywords"
+                : "Smart search · keywords only (index photos in Sources for visual matching)"}
+            </span>
+            {searchMeta.parsed.provider === "openai_compat" && (
+              <>
+                {searchMeta.parsed.min_rating && (
+                  <span className="fm-pill">{searchMeta.parsed.min_rating}+ ★</span>
+                )}
+                {(searchMeta.parsed.date_from || searchMeta.parsed.date_to) && (
+                  <span className="fm-pill">
+                    {searchMeta.parsed.date_from ?? "…"} – {searchMeta.parsed.date_to ?? "…"}
+                  </span>
+                )}
+                {searchMeta.parsed.place && (
+                  <span className="fm-pill">{searchMeta.parsed.place}</span>
+                )}
+                {searchMeta.parsed.asset_type && (
+                  <span className="fm-pill">{searchMeta.parsed.asset_type}</span>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {showFilterRow && (
           <div className="fm-filter-row" id="fm-filter-row" role="group" aria-label="Filters">
