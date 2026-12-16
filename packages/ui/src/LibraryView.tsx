@@ -166,7 +166,7 @@ export function LibraryView({
   const [busy, setBusy] = useState(false);
   const [editingSelection, setEditingSelection] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [smartSearch, setSmartSearch] = useState(false);
+  const [smartSearch, setSmartSearch] = useState(true);
   const [searchMeta, setSearchMeta] = useState<{
     semanticUsed: boolean;
     parsed: ParsedSearchQuery;

@@ -303,14 +303,15 @@ describe("AppShell", () => {
 
   it("searches with debounce and filters by facets", async () => {
     const listAssets = vi.fn(makeClient().listAssets);
-    render(<AppShell client={makeClient({ listAssets })} surface="web" />);
+    const semanticSearch = vi.fn(makeClient().semanticSearch);
+    render(<AppShell client={makeClient({ listAssets, semanticSearch })} surface="web" />);
     await screen.findByAltText("IMG_1.jpg");
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
       target: { value: "rome" },
     });
     await waitFor(() =>
-      expect(listAssets).toHaveBeenLastCalledWith(expect.objectContaining({ q: "rome" })),
+      expect(semanticSearch).toHaveBeenLastCalledWith(expect.objectContaining({ q: "rome" })),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
@@ -318,7 +319,7 @@ describe("AppShell", () => {
       target: { value: "2024" },
     });
     await waitFor(() =>
-      expect(listAssets).toHaveBeenLastCalledWith(
+      expect(semanticSearch).toHaveBeenLastCalledWith(
         expect.objectContaining({ q: "rome", date_from: "2024-01-01", date_to: "2024-12-31" }),
       ),
     );
@@ -434,14 +435,19 @@ describe("AppShell", () => {
       job_type: "embed_library",
       storage_root_id: null,
     }));
-    render(<AppShell client={makeClient({ semanticSearch, triggerReindex })} surface="web" />);
+    const listAssets = vi.fn(makeClient().listAssets);
+    render(
+      <AppShell
+        client={makeClient({ listAssets, semanticSearch, triggerReindex })}
+        surface="web"
+      />,
+    );
     await screen.findByTitle("IMG_1.jpg");
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
       target: { value: "tramonto a Roma" },
     });
-    const smartBtn = await screen.findByRole("button", { name: "Smart search" });
-    fireEvent.click(smartBtn);
+    // Smart search is ON by default.
     await waitFor(() =>
       expect(semanticSearch).toHaveBeenCalledWith(
         expect.objectContaining({ q: "tramonto a Roma", mode: "hybrid" }),
@@ -451,6 +457,14 @@ describe("AppShell", () => {
     expect(within(banner).getByText(/visual \+ keywords/i)).toBeTruthy();
     expect(within(banner).getByText("4+ ★")).toBeTruthy();
     expect(within(banner).getByText("Rome")).toBeTruthy();
+
+    // Clicking Smart search toggles it off to exact keyword search.
+    fireEvent.click(screen.getByRole("button", { name: "Smart search" }));
+    await waitFor(() =>
+      expect(listAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ q: "tramonto a Roma" }),
+      ),
+    );
 
     // Open Sources & trigger Smart search indexing.
     fireEvent.click(screen.getByRole("button", { name: "Sources & jobs" }));
