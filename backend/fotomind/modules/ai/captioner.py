@@ -12,9 +12,11 @@ DEFAULT_CAPTION_API_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_CAPTION_MODEL = "qwen2.5vl:3b"
 
 _CAPTION_PROMPT = (
-    "Describe this photo factually in 1-2 short sentences in English, followed by a "
-    "short Italian translation. Focus on the main subject, any specific objects, "
-    "clothing, pose, and setting. Only mention what is clearly visible."
+    "Output ONLY three short lines with no preamble or markdown:\n"
+    "EN: 1-2 factual sentences describing the photo.\n"
+    "IT: Accurate, natural Italian translation of EN (use standard everyday Italian).\n"
+    "Objects: short comma-separated list of clearly visible physical objects in English and "
+    "Italian. Only list items you can clearly see in the image; never invent or assume anything."
 )
 
 
@@ -48,7 +50,7 @@ class OpenAICompatVisionCaptioner:
             headers["Authorization"] = f"Bearer {self.api_key}"
         payload = {
             "model": self.model_id,
-            "temperature": 0.1,
+            "temperature": 0.0,
             "max_tokens": 260,
             "reasoning_effort": "none",
             "messages": [
