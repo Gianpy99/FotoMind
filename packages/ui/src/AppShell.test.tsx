@@ -396,8 +396,11 @@ describe("AppShell", () => {
       ),
     );
 
-    fireEvent.keyDown(window, { key: "2" });
-    expect(updateAsset).toHaveBeenLastCalledWith("a1", { rating: 2 });
+    // Rating keys are ignored while the previous rating is still saving (slow CI machines).
+    await waitFor(() => {
+      fireEvent.keyDown(window, { key: "2" });
+      expect(updateAsset).toHaveBeenLastCalledWith("a1", { rating: 2 });
+    });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "2 stars" }).getAttribute("aria-pressed")).toBe(
         "true",
