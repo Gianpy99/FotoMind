@@ -459,6 +459,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/edit-sessions/{session_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Thumbnail */
+        get: operations["get_thumbnail_api_v1_edit_sessions__session_id__thumbnail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exports": {
         parameters: {
             query?: never;
@@ -862,6 +879,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/worker/edit-sessions/{session_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Edit Thumbnail
+         * @description A Library-tile sized copy of the version's latest preview.
+         */
+        put: operations["upload_edit_thumbnail_api_v1_worker_edit_sessions__session_id__thumbnail_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/worker/auto-develop/sources": {
         parameters: {
             query?: never;
@@ -1149,6 +1186,12 @@ export interface components {
              * @default false
              */
             is_paired: boolean;
+            /** Edit Session Id */
+            edit_session_id?: string | null;
+            /** Edit Thumbnail Url */
+            edit_thumbnail_url?: string | null;
+            /** Edit Preview Url */
+            edit_preview_url?: string | null;
             /** Description */
             description?: string | null;
             /** Ai Caption */
@@ -1244,6 +1287,12 @@ export interface components {
              * @default false
              */
             is_paired: boolean;
+            /** Edit Session Id */
+            edit_session_id?: string | null;
+            /** Edit Thumbnail Url */
+            edit_thumbnail_url?: string | null;
+            /** Edit Preview Url */
+            edit_preview_url?: string | null;
         };
         /**
          * AssetType
@@ -3355,6 +3404,44 @@ export interface operations {
             };
         };
     };
+    get_thumbnail_api_v1_edit_sessions__session_id__thumbnail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description No thumbnail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_exports_api_v1_exports_get: {
         parameters: {
             query?: {
@@ -4098,6 +4185,41 @@ export interface operations {
                 render_key: string;
                 engine_version: string;
             };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": unknown;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThumbnailStored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_edit_thumbnail_api_v1_worker_edit_sessions__session_id__thumbnail_put: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 session_id: string;

@@ -15,7 +15,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from fotomind.api.auth import UserDep
-from fotomind.api.deps import DbDep, EditPreviewsDep
+from fotomind.api.deps import DbDep, EditPreviewsDep, EditThumbsDep
 from fotomind.api.v1.schemas import JobOut
 from fotomind.application import jobs as job_service
 from fotomind.domain.enums import AssetType, Availability, MediaFileRole
@@ -339,13 +339,18 @@ def update_session(
 
 @router.delete("/edit-sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_session(
-    session_id: uuid.UUID, db: DbDep, previews: EditPreviewsDep, _user: UserDep
+    session_id: uuid.UUID,
+    db: DbDep,
+    previews: EditPreviewsDep,
+    thumbs: EditThumbsDep,
+    _user: UserDep,
 ) -> Response:
     """Removes the version and its history; exported files on the PC are kept."""
     session = _session_or_404(db, session_id)
     db.delete(session)
     db.commit()
     previews.delete(session_id)
+    thumbs.delete(session_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -419,6 +424,25 @@ def get_preview(
     path = previews.path_for(session_id)
     if not sha or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Preview not available")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=31536000, immutable", "ETag": f'"{sha}"'},
+    )
+
+
+@router.get(
+    "/edit-sessions/{session_id}/thumbnail",
+    response_class=FileResponse,
+    responses={200: {"content": {"image/jpeg": {}}}, 404: {"description": "No thumbnail"}},
+)
+def get_thumbnail(
+    session_id: uuid.UUID, db: DbDep, thumbs: EditThumbsDep, _user: UserDep
+) -> FileResponse:
+    sha = db.scalar(select(EditSession.thumbnail_sha256).where(EditSession.id == session_id))
+    path = thumbs.path_for(session_id)
+    if not sha or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Thumbnail not available")
     return FileResponse(
         path,
         media_type="image/jpeg",

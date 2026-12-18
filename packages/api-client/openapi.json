@@ -1522,6 +1522,48 @@
         }
       }
     },
+    "/api/v1/edit-sessions/{session_id}/thumbnail": {
+      "get": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Get Thumbnail",
+        "operationId": "get_thumbnail_api_v1_edit_sessions__session_id__thumbnail_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "No thumbnail"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exports": {
       "post": {
         "tags": [
@@ -3041,6 +3083,58 @@
         }
       }
     },
+    "/api/v1/worker/edit-sessions/{session_id}/thumbnail": {
+      "put": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Upload Edit Thumbnail",
+        "description": "A Library-tile sized copy of the version's latest preview.",
+        "operationId": "upload_edit_thumbnail_api_v1_worker_edit_sessions__session_id__thumbnail_put",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThumbnailStored"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/worker/auto-develop/sources": {
       "post": {
         "tags": [
@@ -3846,6 +3940,40 @@
             "title": "Is Paired",
             "default": false
           },
+          "edit_session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Session Id"
+          },
+          "edit_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Thumbnail Url"
+          },
+          "edit_preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Preview Url"
+          },
           "description": {
             "anyOf": [
               {
@@ -4142,6 +4270,40 @@
             "type": "boolean",
             "title": "Is Paired",
             "default": false
+          },
+          "edit_session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Session Id"
+          },
+          "edit_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Thumbnail Url"
+          },
+          "edit_preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Preview Url"
           }
         },
         "type": "object",

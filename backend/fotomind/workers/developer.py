@@ -15,8 +15,13 @@ import httpx
 
 from fotomind.modules.editing.settings import parse_settings
 from fotomind.modules.imaging.auto import auto_settings
-from fotomind.modules.imaging.encode import encode, encode_jpeg
-from fotomind.modules.imaging.engine import DevelopEngine, EngineUnavailableError, RenderRequest
+from fotomind.modules.imaging.encode import Encoded, encode, encode_jpeg, encode_thumbnail
+from fotomind.modules.imaging.engine import (
+    DevelopEngine,
+    EngineUnavailableError,
+    Rendered,
+    RenderRequest,
+)
 from fotomind.modules.imaging.libraw import RAW_SUFFIXES, LibRawEngine
 from fotomind.modules.imaging.rawtherapee import RawTherapeeEngine
 from fotomind.modules.storage.paths import UnsafePathError, normalise_relative_path
@@ -25,6 +30,7 @@ from fotomind.workers.config import WorkerSettings
 
 PREVIEW_QUALITY = 88
 PREVIEW_PX = 2048
+THUMBNAIL_QUALITY = 82
 AUTO_BATCH = 50
 _engines: dict[str, DevelopEngine] = {}
 
@@ -71,6 +77,17 @@ def _request(job: dict, source: Path, max_px: int | None) -> RenderRequest:
     )
 
 
+def _upload_preview(
+    api: WorkerApi, session_id: str, rendered: Rendered, render_key: str, thumb_px: int
+) -> Encoded:
+    """Upload the develop preview and a tile-sized copy for the Library."""
+    jpeg = encode_jpeg(rendered.pixels, PREVIEW_QUALITY)
+    api.put_edit_preview(session_id, jpeg.data, render_key, rendered.engine_version)
+    thumb = encode_thumbnail(rendered.pixels, thumb_px, THUMBNAIL_QUALITY)
+    api.put_edit_thumbnail(session_id, thumb.data)
+    return jpeg
+
+
 def run_render_job(
     api: WorkerApi,
     settings: WorkerSettings,
@@ -85,9 +102,8 @@ def run_render_job(
         _check(api, job, worker_id, "Rendering preview")
         engine = get_engine(params["engine"], settings)
         rendered = engine.render(_request(job, source, int(params.get("max_px") or 2048)))
-        jpeg = encode_jpeg(rendered.pixels, PREVIEW_QUALITY)
-        api.put_edit_preview(
-            params["session_id"], jpeg.data, params["render_key"], rendered.engine_version
+        jpeg = _upload_preview(
+            api, params["session_id"], rendered, params["render_key"], settings.thumbnail_px
         )
     except JobCancelledError:
         return api.complete(job["id"], worker_id, False, error="Cancelled")
@@ -103,7 +119,9 @@ def run_render_job(
     return api.complete(job["id"], worker_id, True, result=result)
 
 
-def _auto_one(api: WorkerApi, engine: LibRawEngine, asset_id: str, path: Path) -> bool:
+def _auto_one(
+    api: WorkerApi, engine: LibRawEngine, asset_id: str, path: Path, thumb_px: int
+) -> bool:
     """Analyse, record the "Auto" version and upload its preview; False if edited meanwhile."""
     raw = path.suffix.lower() in RAW_SUFFIXES
     recipe = auto_settings(engine.decode(path, PREVIEW_PX), raw=raw)
@@ -111,10 +129,7 @@ def _auto_one(api: WorkerApi, engine: LibRawEngine, asset_id: str, path: Path) -
     if created is None:
         return False
     rendered = engine.render(RenderRequest(source=path, settings=recipe, max_px=PREVIEW_PX))
-    jpeg = encode_jpeg(rendered.pixels, PREVIEW_QUALITY)
-    api.put_edit_preview(
-        created["session_id"], jpeg.data, created["render_key"], rendered.engine_version
-    )
+    _upload_preview(api, created["session_id"], rendered, created["render_key"], thumb_px)
     return True
 
 
@@ -147,7 +162,7 @@ def run_auto_develop_job(
             try:
                 relative = normalise_relative_path(source["relative_path"])
                 path = root / Path(*relative.split("/"))
-                if _auto_one(api, engine, source["asset_id"], path):
+                if _auto_one(api, engine, source["asset_id"], path, settings.thumbnail_px):
                     developed += 1
                 else:
                     skipped += 1

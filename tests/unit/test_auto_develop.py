@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 
 import numpy as np
@@ -79,6 +80,23 @@ def test_scan_queues_auto_develop_and_worker_creates_auto_version(
         assert auto["steps"][0]["label"] == "Auto"
         assert auto["settings"]["exposure"] > 0  # the scene is dark
 
+        # The Library shows the developed version, with a tile-sized copy.
+        listed = next(
+            a for a in client.get("/api/v1/assets").json()["items"] if a["id"] == photo["id"]
+        )
+        assert listed["edit_session_id"] == auto["id"]
+        assert listed["edit_preview_url"] == auto["preview_url"]
+        tile = client.get(listed["edit_thumbnail_url"])
+        assert tile.headers["content-type"] == "image/jpeg"
+        with Image.open(io.BytesIO(tile.content)) as im:
+            assert max(im.size) <= settings.thumbnail_px
+        detail = client.get(f"/api/v1/assets/{photo['id']}").json()
+        assert detail["edit_thumbnail_url"] == listed["edit_thumbnail_url"]
+        assert client.delete(f"/api/v1/edit-sessions/{auto['id']}").status_code == 204
+        assert client.get(f"/api/v1/assets/{photo['id']}").json()["edit_session_id"] is None
+        assert client.get(listed["edit_thumbnail_url"]).status_code == 404
+        recreated = api.create_auto_edit(photo["id"], {})
+        assert recreated is not None  # unedited again after deleting the version
         # Already edited: the manual trigger skips it and queues nothing.
         again = client.post("/api/v1/develop/auto", json={"asset_ids": [photo["id"]]}).json()
         assert (again["job"], again["queued"], again["skipped"]) == (None, 0, 1)

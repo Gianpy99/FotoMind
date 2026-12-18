@@ -298,8 +298,12 @@ function AssetPicker({ client, onPick }: { client: FotoMindClient; onPick(id: st
         {items?.map((a) => (
           <li key={a.id}>
             <button type="button" onClick={() => onPick(a.id)} title={a.display_name}>
-              {a.thumbnail_url ? (
-                <img src={client.url(a.thumbnail_url)} alt={a.display_name} loading="lazy" />
+              {(a.edit_thumbnail_url ?? a.thumbnail_url) ? (
+                <img
+                  src={client.url((a.edit_thumbnail_url ?? a.thumbnail_url)!)}
+                  alt={a.display_name}
+                  loading="lazy"
+                />
               ) : (
                 <span className="fm-tile-placeholder">{a.display_name}</span>
               )}

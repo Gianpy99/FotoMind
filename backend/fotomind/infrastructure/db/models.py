@@ -136,6 +136,9 @@ class MediaAsset(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         back_populates="asset", cascade="all, delete-orphan", order_by="MediaFile.created_at"
     )
     tags: Mapped[list["Tag"]] = relationship(secondary="asset_tag", order_by="Tag.name")
+    # Read-only: the Library shows the current developed version (sessions are managed via
+    # the develop API, and the database cascades their deletion).
+    edit_sessions: Mapped[list["EditSession"]] = relationship(viewonly=True)
 
 
 class MediaFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -298,6 +301,8 @@ class EditSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     preview_key: Mapped[str | None] = mapped_column(String(64))
     preview_engine_version: Mapped[str | None] = mapped_column(String(200))
     preview_rendered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Small copy of the preview for Library tiles.
+    thumbnail_sha256: Mapped[str | None] = mapped_column(String(64))
 
     steps: Mapped[list["EditStep"]] = relationship(
         back_populates="session", cascade="all, delete-orphan", order_by="EditStep.seq"

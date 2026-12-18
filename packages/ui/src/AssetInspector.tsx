@@ -203,8 +203,8 @@ export function AssetInspector({
     <div className="fm-inspector-body">
       {preview && (
         <div className="fm-inspector-preview">
-          {asset.thumbnail_url ? (
-            <img src={client.url(asset.thumbnail_url)} alt="" />
+          {(asset.edit_thumbnail_url ?? asset.thumbnail_url) ? (
+            <img src={client.url((asset.edit_thumbnail_url ?? asset.thumbnail_url)!)} alt="" />
           ) : (
             <span className="fm-tile-placeholder">No preview yet</span>
           )}

@@ -122,6 +122,10 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
   saturation from spread/chroma; half strength for phone JPEGs), saved as an "Auto" version with
   a preview. Runs from the Library selection bar and on new photos after each scan
   (`AUTO_DEVELOP_ON_IMPORT`); photos that already have edits are skipped.
+- ✅ 6.11 Developed versions in the Library: tiles, inspector and Develop filmstrip show the
+  current edit (latest version with a preview; the worker uploads a 512 px tile) with an
+  "Edited" badge; the viewer shows it too, with a toggle (or `\`) for the original. The bulk
+  Auto develop notice follows the job and reports the result.
 - ✅ 6.9 Lens profiles in the LibRaw engine: lensfunpy (Lensfun 0.3.4 database) matched from the
   EXIF body/lens/focal/aperture; vignetting on linear light, then distortion + colour fringing
   with auto-scale (no empty corners). Verified on the 6.1 files: Sony FE 24-70 F4 on A7 II

@@ -415,9 +415,16 @@ describe("AppShell", () => {
     const bulkUpdateAssets = vi.fn(makeClient().bulkUpdateAssets);
     const createAlbum = vi.fn(makeClient().createAlbum);
     const autoDevelop = vi.fn(makeClient().autoDevelop);
+    const getJob = vi.fn(async (id: string) => ({
+      ...queuedJob,
+      id,
+      job_type: "auto_develop",
+      status: "succeeded" as const,
+      result: { developed: 1, skipped: 0, errors: 0 },
+    }));
     render(
       <AppShell
-        client={makeClient({ bulkUpdateAssets, createAlbum, autoDevelop })}
+        client={makeClient({ bulkUpdateAssets, createAlbum, autoDevelop, getJob })}
         surface="web"
       />,
     );
@@ -448,6 +455,43 @@ describe("AppShell", () => {
         "Auto-developing 1 photo(s) on the PC (1 skipped: already edited or not photos)",
       ),
     ).toBeTruthy();
+    // The notice follows the job and reports when the PC has finished.
+    expect(
+      await screen.findByText("Auto-developed 1 photo(s)", {}, { timeout: 4000 }),
+    ).toBeTruthy();
+    expect(getJob).toHaveBeenCalledWith(queuedJob.id);
+  });
+
+  it("shows the developed version in tiles and the viewer, with the original on demand", async () => {
+    const developed = asset(1, {
+      preview_url: "/api/v1/assets/a1/preview?v=big",
+      edit_session_id: "s1",
+      edit_thumbnail_url: "/api/v1/edit-sessions/s1/thumbnail?v=t",
+      edit_preview_url: "/api/v1/edit-sessions/s1/preview?v=p",
+    });
+    render(
+      <AppShell
+        client={makeClient({
+          listAssets: vi.fn(async () => ({ items: [developed], total: 1, next_cursor: null })),
+        })}
+        surface="web"
+      />,
+    );
+    const tile = await screen.findByTitle("IMG_1.jpg");
+    expect(within(tile).getByText("Edited")).toBeTruthy();
+    expect(within(tile).getByRole("img").getAttribute("src")).toBe(
+      "/api/v1/edit-sessions/s1/thumbnail?v=t",
+    );
+
+    fireEvent.click(tile);
+    fireEvent.click(tile);
+    const dialog = await screen.findByRole("dialog", { name: "IMG_1.jpg" });
+    const img = () => within(dialog).getByRole("img", { name: "IMG_1.jpg" });
+    expect(img().getAttribute("src")).toBe("/api/v1/edit-sessions/s1/preview?v=p");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edited" }));
+    expect(img().getAttribute("src")).toBe("/api/v1/assets/a1/preview?v=big");
+    fireEvent.keyDown(window, { key: "\\" });
+    expect(img().getAttribute("src")).toBe("/api/v1/edit-sessions/s1/preview?v=p");
   });
 
   it("shows RAW+JPG badge on paired shots and loads the larger preview in the viewer", async () => {

@@ -342,7 +342,11 @@ def semantic_search(
         for a in db.scalars(
             select(MediaAsset)
             .where(MediaAsset.id.in_(ordered_ids))
-            .options(selectinload(MediaAsset.tags), selectinload(MediaAsset.files))
+            .options(
+                selectinload(MediaAsset.tags),
+                selectinload(MediaAsset.files),
+                selectinload(MediaAsset.edit_sessions),
+            )
         )
     }
     hits = [

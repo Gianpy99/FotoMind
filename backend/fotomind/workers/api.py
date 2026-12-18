@@ -117,6 +117,14 @@ class WorkerApi:
         )
         self._json(resp)
 
+    def put_edit_thumbnail(self, session_id: str, data: bytes) -> None:
+        resp = self.client.put(
+            f"/api/v1/worker/edit-sessions/{session_id}/thumbnail",
+            content=data,
+            headers={"Content-Type": "image/jpeg"},
+        )
+        self._json(resp)
+
     def auto_develop_sources(self, asset_ids: list[str]) -> list[dict]:
         resp = self.client.post(
             "/api/v1/worker/auto-develop/sources", json={"asset_ids": asset_ids}

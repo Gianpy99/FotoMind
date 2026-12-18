@@ -13,7 +13,7 @@ from fotomind.domain.enums import (
     JobStatus,
     MediaFileRole,
 )
-from fotomind.infrastructure.db.models import MediaAsset
+from fotomind.infrastructure.db.models import EditSession, MediaAsset
 from fotomind.modules import places
 
 
@@ -114,6 +114,11 @@ class AssetSummary(_Orm):
     preview_url: str | None = None
     has_raw: bool = False
     is_paired: bool = False
+    # The current developed version (latest edited version with a rendered preview); the
+    # Library shows it instead of the original, like Lightroom.
+    edit_session_id: uuid.UUID | None = None
+    edit_thumbnail_url: str | None = None
+    edit_preview_url: str | None = None
 
     @field_validator("tags", mode="before")
     @classmethod
@@ -126,6 +131,11 @@ class AssetSummary(_Orm):
         out.thumbnail_url = thumbnail_url(asset)
         out.preview_url = preview_url(asset)
         out.location = effective_location(asset)
+        current = current_edit(asset)
+        if current is not None:
+            out.edit_session_id = current.id
+            out.edit_preview_url = edit_preview_url(current)
+            out.edit_thumbnail_url = edit_thumbnail_url(current) or out.edit_preview_url
         roles = {f.role for f in asset.files}
         out.has_raw = MediaFileRole.RAW_ORIGINAL in roles
         out.is_paired = out.has_raw and any(
@@ -320,3 +330,21 @@ def preview_url(asset: MediaAsset) -> str | None:
     if not asset.preview_sha256:
         return None
     return f"/api/v1/assets/{asset.id}/preview?v={asset.preview_sha256[:16]}"
+
+
+def current_edit(asset: MediaAsset) -> EditSession | None:
+    """The most recently changed edit version that has a rendered preview."""
+    rendered = [s for s in asset.edit_sessions if s.preview_sha256]
+    return max(rendered, key=lambda s: s.updated_at) if rendered else None
+
+
+def edit_preview_url(session: EditSession) -> str | None:
+    if not session.preview_sha256:
+        return None
+    return f"/api/v1/edit-sessions/{session.id}/preview?v={session.preview_sha256[:16]}"
+
+
+def edit_thumbnail_url(session: EditSession) -> str | None:
+    if not session.thumbnail_sha256:
+        return None
+    return f"/api/v1/edit-sessions/{session.id}/thumbnail?v={session.thumbnail_sha256[:16]}"

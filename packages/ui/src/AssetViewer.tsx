@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import type { Album, AssetSummary, FotoMindClient } from "@fotomind/api-client";
 import { AssetInspector, isTyping, type AssetInspectorProps } from "./AssetInspector";
@@ -34,18 +34,26 @@ export function AssetViewer({
   onDevelop,
 }: AssetViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // The asset whose original is shown; moving to another photo shows its edit again.
+  const [originalOf, setOriginalOf] = useState<string | null>(null);
+  const showOriginal = originalOf === asset.id;
+  const assetId = asset.id;
+  const original = asset.preview_url ?? asset.thumbnail_url;
+  const edited = asset.edit_preview_url;
+  const shown = edited && !showOriginal ? edited : original;
 
   useEffect(() => {
     dialogRef.current?.focus();
     function onKey(event: KeyboardEvent) {
       if (isTyping(event.target)) return;
       if (event.key === "Escape") onClose();
+      else if (event.key === "\\") setOriginalOf((v) => (v === assetId ? null : assetId));
       else if (event.key === "ArrowLeft" && hasPrev) onPrev();
       else if (event.key === "ArrowRight" && hasNext) onNext();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hasPrev, hasNext, onPrev, onNext, onClose]);
+  }, [hasPrev, hasNext, onPrev, onNext, onClose, assetId]);
 
   return (
     <div
@@ -66,11 +74,20 @@ export function AssetViewer({
         >
           <ChevronLeft aria-hidden="true" />
         </button>
-        {(asset.preview_url ?? asset.thumbnail_url) ? (
-          <img
-            src={client.url((asset.preview_url ?? asset.thumbnail_url)!)}
-            alt={asset.display_name}
-          />
+        {edited && (
+          <button
+            type="button"
+            className="fm-viewer-version"
+            aria-pressed={showOriginal}
+            title="Toggle the original (\)"
+            onClick={() => setOriginalOf(showOriginal ? null : assetId)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            {showOriginal ? "Original" : "Edited"}
+          </button>
+        )}
+        {shown ? (
+          <img src={client.url(shown)} alt={asset.display_name} />
         ) : (
           <div className="fm-tile-placeholder">No preview yet</div>
         )}

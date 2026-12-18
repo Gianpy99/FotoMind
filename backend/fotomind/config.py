@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     def edit_previews_dir(self) -> Path:
         return self.data_dir / "edit-previews"
 
+    @property
+    def edit_thumbnails_dir(self) -> Path:
+        return self.data_dir / "edit-thumbnails"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_csv(cls, value: object) -> object:

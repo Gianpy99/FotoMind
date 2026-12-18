@@ -192,7 +192,11 @@ def list_assets(
     query = (
         select(MediaAsset)
         .where(*filters)
-        .options(selectinload(MediaAsset.tags), selectinload(MediaAsset.files))
+        .options(
+            selectinload(MediaAsset.tags),
+            selectinload(MediaAsset.files),
+            selectinload(MediaAsset.edit_sessions),
+        )
     )
     newest = sort == "newest"
     if cursor:
@@ -264,6 +268,7 @@ def _load_detail(db: Session, asset_id: uuid.UUID) -> AssetDetail:
         .options(
             selectinload(MediaAsset.files).selectinload(MediaFile.storage_root),
             selectinload(MediaAsset.tags),
+            selectinload(MediaAsset.edit_sessions),
         )
     )
     if asset is None:

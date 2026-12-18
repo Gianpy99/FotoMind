@@ -56,6 +56,17 @@ def encode_jpeg(pixels: np.ndarray, quality: int = 92) -> Encoded:
     return Encoded(buffer.getvalue(), "jpeg", 8, quality, image.width, image.height)
 
 
+def encode_thumbnail(pixels: np.ndarray, max_px: int, quality: int = 82) -> Encoded:
+    """A small sRGB JPEG whose long edge is at most ``max_px`` (Library tiles)."""
+    from PIL import Image
+
+    image = Image.fromarray(quantise(pixels, 8), mode="RGB")
+    image.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=quality, optimize=True, icc_profile=srgb_icc_profile())
+    return Encoded(buffer.getvalue(), "jpeg", 8, quality, image.width, image.height)
+
+
 def encode_tiff(pixels: np.ndarray, bit_depth: int = 16) -> Encoded:
     import tifffile
 

@@ -16,6 +16,7 @@ from sqlalchemy import exists, select
 from fotomind.api.deps import (
     DbDep,
     EditPreviewsDep,
+    EditThumbsDep,
     PreviewsDep,
     SettingsDep,
     ThumbsDep,
@@ -403,6 +404,36 @@ async def upload_edit_preview(
     session.preview_key = render_key
     session.preview_engine_version = engine_version
     session.preview_rendered_at = datetime.now(UTC)
+    db.commit()
+    return ThumbnailStored(sha256=sha)
+
+
+@router.put(
+    "/edit-sessions/{session_id}/thumbnail",
+    response_model=ThumbnailStored,
+    openapi_extra={"requestBody": {"required": True, "content": {"image/jpeg": {"schema": {}}}}},
+)
+async def upload_edit_thumbnail(
+    session_id: uuid.UUID,
+    request: Request,
+    db: DbDep,
+    thumbs: EditThumbsDep,
+    settings: SettingsDep,
+    _worker: WorkerDep,
+) -> ThumbnailStored:
+    """A Library-tile sized copy of the version's latest preview."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > settings.thumbnail_max_bytes:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Thumbnail too large")
+    session = db.get(EditSession, session_id)
+    if session is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Edit version not found")
+    data = await request.body()
+    try:
+        sha = thumbs.save(session_id, data, settings.thumbnail_max_bytes)
+    except InvalidThumbnailError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    session.thumbnail_sha256 = sha
     db.commit()
     return ThumbnailStored(sha256=sha)
 

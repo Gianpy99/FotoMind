@@ -30,6 +30,7 @@ import type {
   AssetSummary,
   AssetType,
   FotoMindClient,
+  Job,
   LibraryFacets,
   ListAssetsParams,
   MetadataEdit,
@@ -54,6 +55,19 @@ const PAGE_SIZE = 100;
 const BULK_CHUNK = 1000;
 const TILE_SIZE_KEY = "fotomind.tileSize";
 const TILE_SIZES = { min: 110, max: 280, default: 170 };
+const AUTO_POLL_MS = 2000;
+
+/** What a finished auto develop job did, for the notice bar. */
+export function autoDevelopSummary(job: Job): string {
+  if (job.status !== "succeeded") {
+    return `Auto develop ${job.status}${job.error ? `: ${job.error}` : ""}`;
+  }
+  const r = job.result as { developed?: number; skipped?: number; errors?: number };
+  const parts = [`Auto-developed ${r.developed ?? 0} photo(s)`];
+  if (r.skipped) parts.push(`${r.skipped} skipped`);
+  if (r.errors) parts.push(`${r.errors} failed (see the job list)`);
+  return parts.join(", ");
+}
 
 interface Filters {
   minRating: number;
@@ -171,6 +185,7 @@ export function LibraryView({
   const [busy, setBusy] = useState(false);
   const [editingSelection, setEditingSelection] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [autoJob, setAutoJob] = useState<{ id: string; count: number } | null>(null);
   const [smartSearch, setSmartSearch] = useState(true);
   const [searchMeta, setSearchMeta] = useState<{
     semanticUsed: boolean;
@@ -383,6 +398,41 @@ export function LibraryView({
     setSelected((prev) => new Set([...prev, ...ids]));
   }
 
+  // Follow a queued auto develop job, then show what it did and refresh the tiles.
+  useEffect(() => {
+    if (!autoJob) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const job = await client.getJob(autoJob.id);
+        if (!alive) return;
+        if (job.status === "queued" || job.status === "running") {
+          const progress = job.progress_total
+            ? ` (${job.progress_done}/${job.progress_total})`
+            : job.status === "queued"
+              ? " (waiting for the PC worker)"
+              : "";
+          setNotice(`Auto-developing ${autoJob.count} photo(s) on the PC${progress}…`);
+          timer = setTimeout(() => void poll(), AUTO_POLL_MS);
+          return;
+        }
+        setAutoJob(null);
+        setNotice(autoDevelopSummary(job));
+        setReload((n) => n + 1);
+      } catch (err) {
+        if (!alive) return;
+        setAutoJob(null);
+        setNotice(`Could not follow auto develop: ${errorMessage(err)}`);
+      }
+    };
+    timer = setTimeout(() => void poll(), AUTO_POLL_MS);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [client, autoJob]);
+
   async function bulk(action: () => Promise<string>) {
     setBusy(true);
     setNotice(null);
@@ -444,8 +494,9 @@ export function LibraryView({
 
   function autoDevelopSelection() {
     void bulk(async () => {
-      const { queued, skipped } = await client.autoDevelop(ids);
+      const { job, queued, skipped } = await client.autoDevelop(ids);
       const note = skipped ? ` (${skipped} skipped: already edited or not photos)` : "";
+      if (job) setAutoJob({ id: job.id, count: queued });
       return queued
         ? `Auto-developing ${queued} photo(s) on the PC${note}`
         : `Nothing to auto-develop${note}`;
@@ -881,14 +932,20 @@ export function LibraryView({
                           onDoubleClick={() => !selecting && setOpenId(asset.id)}
                           title={asset.display_name}
                         >
-                          {asset.thumbnail_url ? (
+                          {(asset.edit_thumbnail_url ?? asset.thumbnail_url) ? (
                             <img
-                              src={client.url(asset.thumbnail_url)}
+                              src={client.url((asset.edit_thumbnail_url ?? asset.thumbnail_url)!)}
                               alt={asset.display_name}
                               loading="lazy"
                             />
                           ) : (
                             <span className="fm-tile-placeholder">{asset.display_name}</span>
+                          )}
+                          {asset.edit_session_id && (
+                            <span className="fm-tile-edited" title="Developed version shown">
+                              <SlidersHorizontal aria-hidden="true" />
+                              Edited
+                            </span>
                           )}
                           <span className="fm-tile-corner" aria-hidden="true">
                             {asset.asset_type === "video" ? <Film /> : <ImageIcon />}
