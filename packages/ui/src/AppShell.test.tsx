@@ -733,6 +733,13 @@ describe("AppShell", () => {
       { timeout: 3000 },
     );
 
+    const preview = screen.getByRole("img", { name: "IMG_1.jpg" });
+    fireEvent.doubleClick(preview);
+    expect(preview.style.transform).toContain("scale(2)");
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }));
+    expect(preview.style.transform).toContain("scale(1)");
+    expect(screen.queryByRole("button", { name: "Fit" })).toBeNull();
+
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(undoEdit).toHaveBeenCalledWith("s1"));
 

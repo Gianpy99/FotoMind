@@ -27,6 +27,7 @@ import type {
 } from "@fotomind/api-client";
 import { isTyping } from "./AssetInspector";
 import { errorMessage } from "./format";
+import { ZoomableImage } from "./ZoomableImage";
 
 export interface DevelopViewProps {
   client: FotoMindClient;
@@ -662,25 +663,29 @@ function DevelopEditor({
           </div>
         </div>
 
-        <div className="fm-dev-canvas" aria-busy={pending || rendering !== null}>
-          {shown ? (
-            <img
-              src={client.url(shown)}
-              alt={showOriginal ? `${asset?.display_name} (original)` : (asset?.display_name ?? "")}
-              className={pending ? "fm-dev-stale" : undefined}
-            />
-          ) : (
+        {shown ? (
+          <ZoomableImage
+            className="fm-dev-canvas"
+            src={client.url(shown)}
+            alt={showOriginal ? `${asset?.display_name} (original)` : (asset?.display_name ?? "")}
+            imgClassName={pending ? "fm-dev-stale" : undefined}
+            resetKey={assetId}
+            busy={pending || rendering !== null}
+          >
+            {(rendering || pending) && !showOriginal && (
+              <span className="fm-dev-status" role="status">
+                <Loader2 aria-hidden="true" className="fm-spin" />
+                {rendering ?? "Updating preview…"}
+              </span>
+            )}
+          </ZoomableImage>
+        ) : (
+          <div className="fm-dev-canvas">
             <div className="fm-tile-placeholder">
               <ImageOff aria-hidden="true" /> No preview yet
             </div>
-          )}
-          {(rendering || pending) && !showOriginal && (
-            <span className="fm-dev-status" role="status">
-              <Loader2 aria-hidden="true" className="fm-spin" />
-              {rendering ?? "Updating preview…"}
-            </span>
-          )}
-        </div>
+          </div>
+        )}
         {error && (
           <p role="alert" className="fm-error fm-dev-error">
             {error}
