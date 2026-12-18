@@ -15,6 +15,7 @@ from fotomind.workers.api import WorkerApi
 from fotomind.workers.captioner import run_caption_job
 from fotomind.workers.client import api_client
 from fotomind.workers.config import WorkerSettings, get_worker_settings
+from fotomind.workers.developer import run_export_job, run_render_job
 from fotomind.workers.embedder import run_embed_job
 from fotomind.workers.scanner import run_scan_job, volume_id_for
 
@@ -102,31 +103,42 @@ def _match_root(roots: list[dict], selector: str) -> dict | None:
     return None
 
 
-def drain(api: WorkerApi, settings: WorkerSettings, worker_id: str) -> int:
+JOB_RUNNERS = {
+    "scan_root": run_scan_job,
+    "embed_library": run_embed_job,
+    "caption_library": run_caption_job,
+    "render_edit": run_render_job,
+    "export_edit": run_export_job,
+}
+
+
+def drain(
+    api: WorkerApi, settings: WorkerSettings, worker_id: str, first: dict | None = None
+) -> int:
     """Run queued jobs for this host until none are left. Returns how many failed."""
     failures = 0
-    while (job := api.claim(settings.worker_host, worker_id)) is not None:
+    job = first
+    while job is not None or (job := api.claim(settings.worker_host, worker_id)) is not None:
         _echo(f"Job {job['id']} ({job['job_type']})")
-        if job["job_type"] not in ("scan_root", "embed_library", "caption_library"):
+        runner = JOB_RUNNERS.get(job["job_type"])
+        if runner is None:
             api.complete(job["id"], worker_id, False, error="Unsupported job type")
             failures += 1
+            job = None
             continue
         try:
-            if job["job_type"] == "embed_library":
-                done = run_embed_job(api, settings, worker_id, job, echo=_echo)
-            elif job["job_type"] == "caption_library":
-                done = run_caption_job(api, settings, worker_id, job, echo=_echo)
-            else:
-                done = run_scan_job(api, settings, worker_id, job, echo=_echo)
+            done = runner(api, settings, worker_id, job, echo=_echo)
         except Exception as exc:
             logger.exception("job.crashed")
             # If even this fails, the API hands the job out again once its heartbeat is stale.
             with contextlib.suppress(httpx.HTTPError):
                 api.complete(job["id"], worker_id, False, error=f"{type(exc).__name__}: {exc}")
             failures += 1
+            job = None
             continue
         _echo(f"  -> {done['status']} {done.get('result') or ''} {done.get('error') or ''}")
         failures += done["status"] != "succeeded"
+        job = None
     return failures
 
 
@@ -169,20 +181,30 @@ def scan(selector: str | None) -> int:
 
 
 def run(once: bool) -> int:
-    """Poll for jobs queued from the web UI (e.g. "Scan now") and execute them."""
+    """Wait for jobs queued from the web UI ("Scan now", Develop previews) and run them.
+
+    Between jobs the worker long-polls the API, so new work starts within a second.
+    """
     settings = get_worker_settings()
     worker_id = _worker_id(settings)
-    _echo(f"Worker {worker_id} polling {settings.api_url} every {settings.poll_interval_s}s")
+    _echo(f"Worker {worker_id} waiting for jobs from {settings.api_url}")
     with api_client(settings) as client:
         api = WorkerApi(client)
         while True:
             try:
                 drain(api, settings, worker_id)
+                if once:
+                    return 0
+                job = api.claim(settings.worker_host, worker_id, wait_s=settings.claim_wait_s)
+                if job is not None:
+                    drain(api, settings, worker_id, first=job)
+                elif settings.claim_wait_s <= 0:
+                    time.sleep(settings.poll_interval_s)
             except httpx.HTTPError as exc:
                 _echo(f"API unavailable ({type(exc).__name__}); retrying")
-            if once:
-                return 0
-            time.sleep(settings.poll_interval_s)
+                if once:
+                    return 0
+                time.sleep(settings.poll_interval_s)
 
 
 def main(argv: list[str] | None = None) -> int:

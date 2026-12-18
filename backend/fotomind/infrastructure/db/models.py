@@ -272,3 +272,88 @@ class AssetEmbedding(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class EditSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A named development version of an asset (DEV-005). Originals are never touched.
+
+    ``head_seq`` points at the current step; 0 means the untouched original. Undo/redo move
+    the head; a new edit after an undo discards the steps above it.
+    """
+
+    __tablename__ = "edit_session"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("media_asset.id", ondelete="CASCADE"), index=True
+    )
+    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("edit_session.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    engine: Mapped[str] = mapped_column(String(40), default="libraw")
+    head_seq: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[str | None] = mapped_column(String(200))
+    # Latest rendered preview (stored on the Pi like library previews).
+    preview_sha256: Mapped[str | None] = mapped_column(String(64))
+    preview_key: Mapped[str | None] = mapped_column(String(64))
+    preview_engine_version: Mapped[str | None] = mapped_column(String(200))
+    preview_rendered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    steps: Mapped[list["EditStep"]] = relationship(
+        back_populates="session", cascade="all, delete-orphan", order_by="EditStep.seq"
+    )
+
+
+class EditStep(UUIDPrimaryKeyMixin, Base):
+    """One history entry: the full engine-agnostic recipe after a change."""
+
+    __tablename__ = "edit_step"
+    __table_args__ = (UniqueConstraint("session_id", "seq"),)
+
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("edit_session.id", ondelete="CASCADE")
+    )
+    seq: Mapped[int] = mapped_column(Integer)
+    settings: Mapped[dict[str, Any]] = mapped_column(JsonDict, default=dict)
+    label: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    session: Mapped[EditSession] = relationship(back_populates="steps")
+
+
+class EditExport(UUIDPrimaryKeyMixin, Base):
+    """A delivered rendition with everything needed to reproduce it (DEV-007)."""
+
+    __tablename__ = "edit_export"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("media_asset.id", ondelete="CASCADE"), index=True
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("edit_session.id", ondelete="SET NULL"), index=True
+    )
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("job.id", ondelete="SET NULL")
+    )
+    step_seq: Mapped[int] = mapped_column(Integer)
+    settings: Mapped[dict[str, Any]] = mapped_column(JsonDict, default=dict)
+    engine: Mapped[str] = mapped_column(String(40))
+    engine_version: Mapped[str] = mapped_column(String(200))
+    format: Mapped[str] = mapped_column(String(10))
+    bit_depth: Mapped[int] = mapped_column(SmallInteger)
+    colour_space: Mapped[str] = mapped_column(String(40))
+    quality: Mapped[int | None] = mapped_column(SmallInteger)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    # Where the worker wrote the file (on that host; not served by the Pi).
+    host: Mapped[str] = mapped_column(String(255))
+    path: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    warnings: Mapped[list[str]] = mapped_column(JsonDict, default=list)
+    created_by: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

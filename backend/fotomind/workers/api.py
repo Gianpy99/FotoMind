@@ -99,13 +99,23 @@ class WorkerApi:
     def queue_scan(self, root_id: str) -> dict:
         return self._json(self.client.post(f"/api/v1/storage-roots/{root_id}/scan"))
 
-    def claim(self, host: str, worker_id: str) -> dict | None:
-        resp = self.client.post(
-            "/api/v1/worker/jobs/claim", json={"host": host, "worker_id": worker_id}
-        )
+    def claim(self, host: str, worker_id: str, wait_s: float = 0) -> dict | None:
+        body = {"host": host, "worker_id": worker_id, "wait_s": wait_s}
+        resp = self.client.post("/api/v1/worker/jobs/claim", json=body)
         if resp.status_code == httpx.codes.NO_CONTENT:
             return None
         return self._json(resp)
+
+    def put_edit_preview(
+        self, session_id: str, data: bytes, render_key: str, engine_version: str
+    ) -> None:
+        resp = self.client.put(
+            f"/api/v1/worker/edit-sessions/{session_id}/preview",
+            params={"render_key": render_key, "engine_version": engine_version},
+            content=data,
+            headers={"Content-Type": "image/jpeg"},
+        )
+        self._json(resp)
 
     def progress(
         self, job_id: str, worker_id: str, done: int, total: int | None, message: str | None

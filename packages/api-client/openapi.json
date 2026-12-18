@@ -897,6 +897,710 @@
         }
       }
     },
+    "/api/v1/develop/engines": {
+      "get": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "List Engines",
+        "description": "Engines a worker may offer; availability is checked when a job runs on the PC.",
+        "operationId": "list_engines_api_v1_develop_engines_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EngineOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Engines Api V1 Develop Engines Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{asset_id}/edit-sessions": {
+      "get": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "List Sessions",
+        "operationId": "list_sessions_api_v1_assets__asset_id__edit_sessions_get",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EditSessionOut"
+                  },
+                  "title": "Response List Sessions Api V1 Assets  Asset Id  Edit Sessions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Create Session",
+        "operationId": "create_session_api_v1_assets__asset_id__edit_sessions_post",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Get Session",
+        "operationId": "get_session_api_v1_edit_sessions__session_id__get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Update Session",
+        "operationId": "update_session_api_v1_edit_sessions__session_id__patch",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Delete Session",
+        "description": "Removes the version and its history; exported files on the PC are kept.",
+        "operationId": "delete_session_api_v1_edit_sessions__session_id__delete",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}/steps": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Add Step",
+        "operationId": "add_step_api_v1_edit_sessions__session_id__steps_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}/undo": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Undo",
+        "operationId": "undo_api_v1_edit_sessions__session_id__undo_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}/redo": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Redo",
+        "operationId": "redo_api_v1_edit_sessions__session_id__redo_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}/reset": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Reset",
+        "operationId": "reset_api_v1_edit_sessions__session_id__reset_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}/head": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Set Head",
+        "description": "Jump to a history step (like clicking an entry in the History panel).",
+        "operationId": "set_head_api_v1_edit_sessions__session_id__head_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeadUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditSessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/edit-sessions/{session_id}/preview": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Request Preview",
+        "description": "Queue a render of the current settings on the worker that owns the original.",
+        "operationId": "request_preview_api_v1_edit_sessions__session_id__preview_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewQueued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Get Preview",
+        "operationId": "get_preview_api_v1_edit_sessions__session_id__preview_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "No preview"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Create Export",
+        "description": "Queue a JPEG/TIFF export of a version's current settings; the file is written on the\nworker PC (FOTOMIND_EXPORT_DIR), never next to the original.",
+        "operationId": "create_export_api_v1_exports_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "List Exports",
+        "operationId": "list_exports_api_v1_exports_get",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EditExportOut"
+                  },
+                  "title": "Response List Exports Api V1 Exports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/places/search": {
       "get": {
         "tags": [
@@ -2222,6 +2926,79 @@
         }
       }
     },
+    "/api/v1/worker/edit-sessions/{session_id}/preview": {
+      "put": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Upload Edit Preview",
+        "description": "A rendered develop preview; ``render_key`` says which settings it shows.",
+        "operationId": "upload_edit_preview_api_v1_worker_edit_sessions__session_id__preview_put",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "render_key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "title": "Render Key"
+            }
+          },
+          {
+            "name": "engine_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Engine Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThumbnailStored"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/worker/embeddings/pending": {
       "get": {
         "tags": [
@@ -3453,6 +4230,13 @@
               }
             ],
             "title": "Job Types"
+          },
+          "wait_s": {
+            "type": "number",
+            "maximum": 25.0,
+            "minimum": 0.0,
+            "title": "Wait S",
+            "default": 0
           }
         },
         "type": "object",
@@ -3500,6 +4284,42 @@
           "succeeded"
         ],
         "title": "CompleteReport"
+      },
+      "Crop": {
+        "properties": {
+          "left": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Left",
+            "default": 0.0
+          },
+          "top": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Top",
+            "default": 0.0
+          },
+          "right": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Right",
+            "default": 1.0
+          },
+          "bottom": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bottom",
+            "default": 1.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Crop",
+        "description": "Fractions of the rotated and straightened image, from (left, top) to (right, bottom)."
       },
       "CurrentUser": {
         "properties": {
@@ -3573,6 +4393,416 @@
         ],
         "title": "DatabaseHealth"
       },
+      "DevelopSettings": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "exposure": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": -5.0,
+            "title": "Exposure",
+            "default": 0.0
+          },
+          "white_balance": {
+            "type": "string",
+            "enum": [
+              "as_shot",
+              "auto"
+            ],
+            "title": "White Balance",
+            "default": "as_shot"
+          },
+          "temperature": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Temperature",
+            "default": 0.0
+          },
+          "tint": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Tint",
+            "default": 0.0
+          },
+          "contrast": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Contrast",
+            "default": 0.0
+          },
+          "highlights": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Highlights",
+            "default": 0.0
+          },
+          "shadows": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Shadows",
+            "default": 0.0
+          },
+          "saturation": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Saturation",
+            "default": 0.0
+          },
+          "rotate": {
+            "type": "integer",
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ],
+            "title": "Rotate",
+            "default": 0
+          },
+          "flip_horizontal": {
+            "type": "boolean",
+            "title": "Flip Horizontal",
+            "default": false
+          },
+          "straighten": {
+            "type": "number",
+            "maximum": 45.0,
+            "minimum": -45.0,
+            "title": "Straighten",
+            "default": 0.0
+          },
+          "crop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Crop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lens_correction": {
+            "type": "boolean",
+            "title": "Lens Correction",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DevelopSettings",
+        "description": "One development recipe. The default instance is \"the original, untouched\"."
+      },
+      "EditExportOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "step_seq": {
+            "type": "integer",
+            "title": "Step Seq"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/DevelopSettings"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "bit_depth": {
+            "type": "integer",
+            "title": "Bit Depth"
+          },
+          "colour_space": {
+            "type": "string",
+            "title": "Colour Space"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "asset_id",
+          "session_id",
+          "job_id",
+          "step_seq",
+          "settings",
+          "engine",
+          "engine_version",
+          "format",
+          "bit_depth",
+          "colour_space",
+          "quality",
+          "width",
+          "height",
+          "host",
+          "path",
+          "size_bytes",
+          "sha256",
+          "warnings",
+          "created_by",
+          "created_at"
+        ],
+        "title": "EditExportOut"
+      },
+      "EditSessionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "parent_session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Session Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "head_seq": {
+            "type": "integer",
+            "title": "Head Seq"
+          },
+          "can_undo": {
+            "type": "boolean",
+            "title": "Can Undo"
+          },
+          "can_redo": {
+            "type": "boolean",
+            "title": "Can Redo"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/DevelopSettings"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/EditStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "render_key": {
+            "type": "string",
+            "title": "Render Key"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "preview_current": {
+            "type": "boolean",
+            "title": "Preview Current"
+          },
+          "preview_engine_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Engine Version"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "asset_id",
+          "parent_session_id",
+          "name",
+          "engine",
+          "head_seq",
+          "can_undo",
+          "can_redo",
+          "settings",
+          "steps",
+          "render_key",
+          "preview_url",
+          "preview_current",
+          "preview_engine_version",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "EditSessionOut"
+      },
+      "EditStepOut": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "label",
+          "created_at"
+        ],
+        "title": "EditStepOut"
+      },
       "EmbeddingStored": {
         "properties": {
           "asset_id": {
@@ -3621,6 +4851,86 @@
           "vector"
         ],
         "title": "EmbeddingUpload"
+      },
+      "EngineOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "lens_correction": {
+            "type": "boolean",
+            "title": "Lens Correction"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "lens_correction",
+          "description"
+        ],
+        "title": "EngineOut"
+      },
+      "ExportCreate": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "jpeg",
+              "tiff"
+            ],
+            "title": "Format",
+            "default": "jpeg"
+          },
+          "bit_depth": {
+            "type": "integer",
+            "enum": [
+              8,
+              16
+            ],
+            "title": "Bit Depth",
+            "default": 8
+          },
+          "quality": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 50.0,
+            "title": "Quality",
+            "default": 92
+          },
+          "max_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20000.0,
+                "minimum": 256.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Px"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id"
+        ],
+        "title": "ExportCreate"
       },
       "FacetValue": {
         "properties": {
@@ -3839,6 +5149,20 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HeadUpdate": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seq"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq"
+        ],
+        "title": "HeadUpdate"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -4016,6 +5340,11 @@
             ],
             "title": "Error"
           },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
           "result": {
             "additionalProperties": true,
             "type": "object",
@@ -4089,6 +5418,7 @@
           "progress_total",
           "message",
           "error",
+          "params",
           "result",
           "attempts",
           "requested_by",
@@ -4740,6 +6070,42 @@
         ],
         "title": "PlaceOut"
       },
+      "PreviewQueued": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/EditSessionOut"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "job"
+        ],
+        "title": "PreviewQueued"
+      },
+      "PreviewRequest": {
+        "properties": {
+          "max_px": {
+            "type": "integer",
+            "maximum": 4096.0,
+            "minimum": 256.0,
+            "title": "Max Px",
+            "default": 2048
+          }
+        },
+        "type": "object",
+        "title": "PreviewRequest"
+      },
       "ProgressAck": {
         "properties": {
           "cancel_requested": {
@@ -4986,6 +6352,104 @@
           "parsed"
         ],
         "title": "SemanticSearchPage"
+      },
+      "SessionCreate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "libraw",
+              "rawtherapee"
+            ],
+            "title": "Engine",
+            "default": "libraw"
+          },
+          "from_session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Session Id"
+          }
+        },
+        "type": "object",
+        "title": "SessionCreate"
+      },
+      "SessionUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "libraw",
+                  "rawtherapee"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "title": "SessionUpdate"
+      },
+      "StepCreate": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/DevelopSettings"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "title": "StepCreate"
       },
       "StorageRootOut": {
         "properties": {

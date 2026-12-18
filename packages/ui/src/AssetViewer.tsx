@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import type { Album, AssetSummary, FotoMindClient } from "@fotomind/api-client";
 import { AssetInspector, isTyping, type AssetInspectorProps } from "./AssetInspector";
 
@@ -15,6 +15,8 @@ export interface AssetViewerProps {
   tagSuggestions?: string[];
   onChanged?(asset: AssetSummary): void;
   onShowOnMap?: AssetInspectorProps["onShowOnMap"];
+  /** Open the photo in the Develop workspace (photos only). */
+  onDevelop?(assetId: string): void;
 }
 
 export function AssetViewer({
@@ -29,6 +31,7 @@ export function AssetViewer({
   tagSuggestions,
   onChanged,
   onShowOnMap,
+  onDevelop,
 }: AssetViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -92,9 +95,22 @@ export function AssetViewer({
           onShowOnMap={onShowOnMap}
           hotkeys
           actions={
-            <button type="button" className="fm-icon-btn" onClick={onClose} aria-label="Close">
-              <X aria-hidden="true" />
-            </button>
+            <>
+              {onDevelop && asset.asset_type === "photo" && (
+                <button
+                  type="button"
+                  className="fm-icon-btn"
+                  aria-label="Develop"
+                  title="Develop this photo"
+                  onClick={() => onDevelop(asset.id)}
+                >
+                  <SlidersHorizontal aria-hidden="true" />
+                </button>
+              )}
+              <button type="button" className="fm-icon-btn" onClick={onClose} aria-label="Close">
+                <X aria-hidden="true" />
+              </button>
+            </>
           }
         />
       </aside>

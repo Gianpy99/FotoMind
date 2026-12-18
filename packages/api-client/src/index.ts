@@ -45,6 +45,21 @@ export type ParsedSearchQuery = Schemas["ParsedSearchQuery"];
 export type AlbumCreate = WithOptional<Schemas["AlbumCreate"], "asset_ids">;
 export type AlbumUpdate = Schemas["AlbumUpdate"];
 export type StorageRootUpdate = Schemas["StorageRootUpdate"];
+/** EPIC 6 Develop: engine-agnostic recipe, versions with history, previews and exports. */
+export type DevelopSettings = Schemas["DevelopSettings"];
+export type Crop = Schemas["Crop"];
+export type EditSession = Schemas["EditSessionOut"];
+export type EditStep = Schemas["EditStepOut"];
+export type EditExport = Schemas["EditExportOut"];
+export type DevelopEngine = Schemas["EngineOut"];
+export type DevelopEngineId = Schemas["SessionCreate"]["engine"];
+export type PreviewQueued = Schemas["PreviewQueued"];
+export type EditSessionCreate = Partial<Schemas["SessionCreate"]>;
+export type EditSessionUpdate = Schemas["SessionUpdate"];
+export type ExportCreate = WithOptional<
+  Schemas["ExportCreate"],
+  "format" | "bit_depth" | "quality"
+>;
 export type AssetType = AssetSummary["asset_type"];
 export type Availability = AssetSummary["availability"];
 
@@ -117,6 +132,27 @@ export interface FotoMindClient {
   triggerReindex(force?: boolean): Promise<Job>;
   triggerCaption(force?: boolean): Promise<Job>;
   semanticSearch(params: SemanticSearchParams): Promise<SemanticSearchPage>;
+  getJob(id: string): Promise<Job>;
+  developEngines(): Promise<DevelopEngine[]>;
+  listEditSessions(assetId: string): Promise<EditSession[]>;
+  createEditSession(assetId: string, body?: EditSessionCreate): Promise<EditSession>;
+  getEditSession(id: string): Promise<EditSession>;
+  updateEditSession(id: string, body: EditSessionUpdate): Promise<EditSession>;
+  deleteEditSession(id: string): Promise<void>;
+  /** Record new settings as a history step (no-op when nothing changed). */
+  addEditStep(id: string, settings: DevelopSettings, label?: string): Promise<EditSession>;
+  undoEdit(id: string): Promise<EditSession>;
+  redoEdit(id: string): Promise<EditSession>;
+  resetEdit(id: string): Promise<EditSession>;
+  setEditHead(id: string, seq: number): Promise<EditSession>;
+  /** Queue a preview render on the PC worker; `job` is null when the preview is current. */
+  requestEditPreview(id: string, maxPx?: number): Promise<PreviewQueued>;
+  createExport(body: ExportCreate): Promise<Job>;
+  listExports(params?: {
+    asset_id?: string;
+    session_id?: string;
+    limit?: number;
+  }): Promise<EditExport[]>;
   /** Absolute (or origin-relative) URL for an API-relative path such as a thumbnail_url. */
   url(path: string): string;
 }
@@ -203,6 +239,31 @@ export function createClient(baseUrl = "", fetchImpl: typeof fetch = fetch): Fot
     triggerReindex: (force = false) => post<Job>("/api/v1/search/reindex", { force }),
     triggerCaption: (force = false) => post<Job>("/api/v1/search/caption", { force }),
     semanticSearch: (params) => get<SemanticSearchPage>(`/api/v1/search/semantic${query(params)}`),
+    getJob: (jobId) => get<Job>(`/api/v1/jobs/${id(jobId)}`),
+    developEngines: () => get<DevelopEngine[]>("/api/v1/develop/engines"),
+    listEditSessions: (assetId) =>
+      get<EditSession[]>(`/api/v1/assets/${id(assetId)}/edit-sessions`),
+    createEditSession: (assetId, body = {}) =>
+      post<EditSession>(`/api/v1/assets/${id(assetId)}/edit-sessions`, body),
+    getEditSession: (sessionId) => get<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}`),
+    updateEditSession: (sessionId, body) =>
+      patch<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}`, body),
+    deleteEditSession: (sessionId) =>
+      request<void>("DELETE", `/api/v1/edit-sessions/${id(sessionId)}`),
+    addEditStep: (sessionId, settings, label) =>
+      post<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}/steps`, { settings, label }),
+    undoEdit: (sessionId) => post<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}/undo`),
+    redoEdit: (sessionId) => post<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}/redo`),
+    resetEdit: (sessionId) => post<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}/reset`),
+    setEditHead: (sessionId, seq) =>
+      post<EditSession>(`/api/v1/edit-sessions/${id(sessionId)}/head`, { seq }),
+    requestEditPreview: (sessionId, maxPx) =>
+      post<PreviewQueued>(
+        `/api/v1/edit-sessions/${id(sessionId)}/preview`,
+        maxPx === undefined ? {} : { max_px: maxPx },
+      ),
+    createExport: (body) => post<Job>("/api/v1/exports", body),
+    listExports: (params = {}) => get<EditExport[]>(`/api/v1/exports${query(params)}`),
     url: (path) => `${root}${path}`,
   };
 }

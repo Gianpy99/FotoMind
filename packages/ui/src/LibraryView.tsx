@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   MapPin,
   Maximize2,
+  SlidersHorizontal,
   MousePointerClick,
   Pencil,
   Play,
@@ -90,6 +91,8 @@ export interface LibraryViewProps {
   /** Ratings, tags or album membership changed. */
   onCatalogChanged?(): void;
   onShowOnMap?: AssetInspectorProps["onShowOnMap"];
+  /** Open a photo in the Develop workspace. */
+  onDevelop?(assetId: string): void;
 }
 
 function storedTileSize(): number {
@@ -150,6 +153,7 @@ export function LibraryView({
   onClearSearch,
   onCatalogChanged,
   onShowOnMap,
+  onDevelop,
 }: LibraryViewProps) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -944,6 +948,17 @@ export function LibraryView({
                 >
                   <Maximize2 aria-hidden="true" />
                 </button>
+                {onDevelop && current.asset_type === "photo" && (
+                  <button
+                    type="button"
+                    className="fm-icon-btn"
+                    aria-label="Develop"
+                    title="Develop this photo"
+                    onClick={() => onDevelop(current.id)}
+                  >
+                    <SlidersHorizontal aria-hidden="true" />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="fm-icon-btn"
@@ -984,6 +999,7 @@ export function LibraryView({
           tagSuggestions={tagNames}
           onChanged={assetChanged}
           onShowOnMap={onShowOnMap}
+          onDevelop={onDevelop}
         />
       )}
 

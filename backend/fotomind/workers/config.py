@@ -40,7 +40,16 @@ class WorkerSettings(BaseSettings):
     caption_api_key: SecretStr | None = None
     caption_model: str = "qwen2.5vl:3b"
 
-    @field_validator("api_password", "worker_token", "caption_api_key", mode="before")
+    # Develop (EPIC 6). Exports are written here, never next to the originals (ADR-0007).
+    export_dir: Path = Field(default_factory=lambda: Path.home() / "Pictures" / "FotoMind Exports")
+    # rawtherapee-cli.exe for the RawTherapee engine (otherwise found on PATH/Program Files).
+    rawtherapee_cli: str | None = None
+    # `run` long-polls the API this long per claim, so previews start almost immediately.
+    claim_wait_s: float = Field(default=20.0, ge=0, le=25)
+
+    @field_validator(
+        "api_password", "worker_token", "caption_api_key", "rawtherapee_cli", mode="before"
+    )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():

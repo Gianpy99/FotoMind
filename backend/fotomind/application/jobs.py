@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from fotomind.domain.enums import JobStatus, JobType
@@ -99,6 +99,64 @@ def queue_caption(session: Session, force: bool, requested_by: str | None) -> Jo
     return job
 
 
+def _job(
+    job_type: JobType,
+    host: str | None,
+    root_id: uuid.UUID | None,
+    params: dict[str, Any],
+    requested_by: str | None,
+) -> Job:
+    return Job(
+        job_type=job_type,
+        status=JobStatus.QUEUED,
+        host=host,
+        storage_root_id=root_id,
+        params=params,
+        result={},
+        progress_done=0,
+        attempts=0,
+        requested_by=requested_by,
+    )
+
+
+def _active_for_session(session: Session, job_type: JobType, session_id: str) -> list[Job]:
+    # Few develop jobs are ever active, so filter params in Python (portable across DBs).
+    jobs = session.scalars(
+        select(Job).where(Job.job_type == job_type, Job.status.in_(ACTIVE)).order_by(Job.created_at)
+    )
+    return [j for j in jobs if j.params.get("session_id") == session_id]
+
+
+def queue_render(
+    session: Session,
+    root: StorageRoot,
+    params: dict[str, Any],
+    requested_by: str | None,
+    now: datetime,
+) -> Job:
+    """Queue a develop preview. A newer request supersedes still-queued older ones."""
+    active = _active_for_session(session, JobType.RENDER_EDIT, params["session_id"])
+    for job in active:
+        if job.params.get("render_key") == params["render_key"]:
+            return job
+    for job in active:
+        if job.status == JobStatus.QUEUED:
+            cancel(job, now)
+    job = _job(JobType.RENDER_EDIT, root.host, root.id, params, requested_by)
+    session.add(job)
+    session.flush()
+    return job
+
+
+def queue_export(
+    session: Session, root: StorageRoot, params: dict[str, Any], requested_by: str | None
+) -> Job:
+    job = _job(JobType.EXPORT_EDIT, root.host, root.id, params, requested_by)
+    session.add(job)
+    session.flush()
+    return job
+
+
 def claim_next(
     session: Session,
     host: str,
@@ -110,8 +168,10 @@ def claim_next(
     """Atomically hand the oldest runnable job for ``host`` (or any host) to ``worker_id``.
 
     Running jobs whose heartbeat is older than ``stale_after`` are re-claimed, so a crashed or
-    rebooted PC resumes its work (scans and embedding jobs are idempotent).
+    rebooted PC resumes its work (scans and embedding jobs are idempotent). Develop previews
+    jump the queue because someone is waiting for them.
     """
+    interactive = case((Job.job_type == JobType.RENDER_EDIT, 0), else_=1)
     query = (
         select(Job)
         .where(
@@ -121,7 +181,7 @@ def claim_next(
                 (Job.status == JobStatus.RUNNING) & (Job.heartbeat_at < now - stale_after),
             ),
         )
-        .order_by(Job.created_at)
+        .order_by(interactive, Job.created_at)
         .limit(1)
         .with_for_update(skip_locked=True)
     )

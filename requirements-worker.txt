@@ -4,3 +4,5 @@ pillow>=11
 rawpy>=0.24
 exifread>=3.0
 av>=14
+# 16-bit TIFF export and reading RawTherapee output (EPIC 6).
+tifffile>=2024.8

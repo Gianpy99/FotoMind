@@ -28,6 +28,7 @@ export interface MapViewProps {
   /** Centre on this position (e.g. "Show on map" from an item's details). */
   focus?: MapFocus | null;
   onCatalogChanged?(): void;
+  onDevelop?(assetId: string): void;
 }
 
 type PointProps = { point: MapPoint };
@@ -185,6 +186,7 @@ export function MapView({
   tagSuggestions,
   focus = null,
   onCatalogChanged,
+  onDevelop,
 }: MapViewProps) {
   const [points, setPoints] = useState<MapPoints | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -492,6 +494,7 @@ export function MapView({
             setReload((n) => n + 1);
             onCatalogChanged?.();
           }}
+          onDevelop={onDevelop}
         />
       )}
     </section>

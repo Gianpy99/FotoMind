@@ -4,12 +4,38 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   Album,
   AssetSummary,
+  DevelopSettings,
+  EditSession,
   FotoMindClient,
   Job,
   Place,
   StorageRoot,
 } from "@fotomind/api-client";
 import { AppShell } from "./AppShell";
+import { ORIGINAL_SETTINGS } from "./DevelopView";
+
+function editSession(extra: Partial<EditSession> = {}): EditSession {
+  return {
+    id: "s1",
+    asset_id: "a1",
+    parent_session_id: null,
+    name: "Version 1",
+    engine: "libraw",
+    head_seq: 0,
+    can_undo: false,
+    can_redo: false,
+    settings: ORIGINAL_SETTINGS,
+    steps: [],
+    render_key: "k0",
+    preview_url: null,
+    preview_current: false,
+    preview_engine_version: null,
+    created_by: "gianpaolo",
+    created_at: "2024-07-14T16:30:00Z",
+    updated_at: "2024-07-14T16:30:00Z",
+    ...extra,
+  };
+}
 
 function asset(n: number, extra: Partial<AssetSummary> = {}): AssetSummary {
   return {
@@ -71,6 +97,7 @@ const queuedJob: Job = {
   message: null,
   error: null,
   result: {},
+  params: {},
   attempts: 0,
   requested_by: "gianpaolo",
   created_at: "2024-07-14T16:30:00Z",
@@ -227,6 +254,24 @@ function makeClient(overrides: Partial<FotoMindClient> = {}): FotoMindClient {
         provider: "none",
       },
     }),
+    getJob: async (id) => ({ ...queuedJob, id, job_type: "render_edit", status: "succeeded" }),
+    developEngines: async () => [
+      { id: "libraw", label: "LibRaw", lens_correction: false, description: "Built-in" },
+    ],
+    listEditSessions: async () => [],
+    createEditSession: async (assetId) => editSession({ asset_id: assetId }),
+    getEditSession: async () => editSession(),
+    updateEditSession: async () => editSession(),
+    deleteEditSession: async () => undefined,
+    addEditStep: async (_id, settings) =>
+      editSession({ settings, head_seq: 1, can_undo: true, steps: [] }),
+    undoEdit: async () => editSession(),
+    redoEdit: async () => editSession(),
+    resetEdit: async () => editSession(),
+    setEditHead: async () => editSession(),
+    requestEditPreview: async () => ({ session: editSession(), job: null }),
+    createExport: async () => ({ ...queuedJob, job_type: "export_edit" }),
+    listExports: async () => [],
     url: (path) => path,
     ...overrides,
   };
@@ -645,6 +690,58 @@ describe("AppShell", () => {
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search" }));
+  });
+
+  it("develops a photo: commits edits as history steps, renders and undoes", async () => {
+    const addEditStep = vi.fn(makeClient().addEditStep);
+    const requestEditPreview = vi.fn<FotoMindClient["requestEditPreview"]>(async () => ({
+      session: editSession(),
+      job: { ...queuedJob, id: "j9", job_type: "render_edit" },
+    }));
+    const getEditSession = vi.fn(async () =>
+      editSession({
+        head_seq: 1,
+        can_undo: true,
+        preview_url: "/api/v1/edit-sessions/s1/preview?v=k1",
+        preview_current: true,
+      }),
+    );
+    const undoEdit = vi.fn(makeClient().undoEdit);
+    render(
+      <AppShell
+        client={makeClient({ addEditStep, requestEditPreview, getEditSession, undoEdit })}
+        surface="web"
+      />,
+    );
+    fireEvent.click(await screen.findByAltText("IMG_1.jpg"));
+    const details = await screen.findByRole("complementary", { name: "Details" });
+    fireEvent.click(await within(details).findByRole("button", { name: "Develop" }));
+    expect(await screen.findByRole("heading", { name: "IMG_1.jpg" })).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Exposure value" }), {
+      target: { value: "0.5" },
+    });
+    await waitFor(() => expect(addEditStep).toHaveBeenCalled());
+    const settings: DevelopSettings = addEditStep.mock.calls[0]![1];
+    expect(settings).toEqual({ ...ORIGINAL_SETTINGS, exposure: 0.5 });
+    await waitFor(() => expect(requestEditPreview).toHaveBeenCalledWith("s1"));
+    await waitFor(
+      () =>
+        expect(screen.getByRole("img", { name: "IMG_1.jpg" }).getAttribute("src")).toContain(
+          "/edit-sessions/s1/preview",
+        ),
+      { timeout: 3000 },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(undoEdit).toHaveBeenCalledWith("s1"));
+
+    const workspaces = screen.getByRole("navigation", { name: "Workspaces" });
+    expect(
+      within(workspaces).getByRole("button", { name: "Develop" }).getAttribute("aria-current"),
+    ).toBe("page");
+    fireEvent.click(within(workspaces).getByRole("button", { name: "Library" }));
+    expect(await screen.findByRole("heading", { name: "All media" })).toBeTruthy();
   });
 
   it("edits a root's exclusion rules", async () => {

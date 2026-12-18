@@ -64,3 +64,6 @@ class JobType(StrEnum):
     SCAN_ROOT = "scan_root"
     EMBED_LIBRARY = "embed_library"
     CAPTION_LIBRARY = "caption_library"
+    # EPIC 6: develop previews (interactive, claimed first) and exports on the worker host.
+    RENDER_EDIT = "render_edit"
+    EXPORT_EDIT = "export_edit"

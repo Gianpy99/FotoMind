@@ -45,6 +45,7 @@ class JobOut(_Orm):
     progress_total: int | None
     message: str | None
     error: str | None
+    params: dict[str, Any]
     result: dict[str, Any]
     attempts: int
     requested_by: str | None

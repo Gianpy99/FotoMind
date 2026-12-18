@@ -49,6 +49,14 @@ def get_preview_store(settings: SettingsDep) -> ThumbnailStore:
 PreviewsDep = Annotated[ThumbnailStore, Depends(get_preview_store)]
 
 
+def get_edit_preview_store(settings: SettingsDep) -> ThumbnailStore:
+    """Develop previews, keyed by edit-session id (EPIC 6)."""
+    return ThumbnailStore(settings.edit_previews_dir)
+
+
+EditPreviewsDep = Annotated[ThumbnailStore, Depends(get_edit_preview_store)]
+
+
 def get_embedder(request: Request, settings: SettingsDep) -> EmbeddingProvider:
     """One lazy ONNX embedder per app instance so the text encoder stays warm in RAM."""
     cached = getattr(request.app.state, "embedder", None)

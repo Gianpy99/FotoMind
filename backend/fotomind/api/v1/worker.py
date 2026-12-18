@@ -4,21 +4,31 @@ The worker sends metadata and small JPEG thumbnails only; originals never leave 
 """
 
 import logging
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import exists, select
 
-from fotomind.api.deps import DbDep, PreviewsDep, SettingsDep, ThumbsDep, WorkerDep
+from fotomind.api.deps import (
+    DbDep,
+    EditPreviewsDep,
+    PreviewsDep,
+    SettingsDep,
+    ThumbsDep,
+    WorkerDep,
+)
 from fotomind.api.v1.schemas import JobOut, StorageRootOut, thumbnail_url
 from fotomind.api.v1.storage import roots_with_counts
 from fotomind.application import jobs as job_service
 from fotomind.domain.enums import JobStatus, JobType
 from fotomind.infrastructure.db.models import (
     AssetEmbedding,
+    EditExport,
+    EditSession,
     Job,
     MediaAsset,
     MediaFile,
@@ -38,6 +48,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/worker", tags=["worker"])
 
 Host = Annotated[str, StringConstraints(min_length=1, max_length=255, strip_whitespace=True)]
+CLAIM_POLL_S = 0.5
 
 
 class RegisterRoot(BaseModel):
@@ -67,6 +78,9 @@ class ClaimRequest(BaseModel):
     host: Host
     worker_id: Annotated[str, StringConstraints(min_length=1, max_length=255)]
     job_types: list[str] | None = None
+    # Long-poll: wait up to this many seconds for a job instead of answering 204 at once, so
+    # develop previews start within a second of being requested.
+    wait_s: float = Field(default=0, ge=0, le=25)
 
 
 class ProgressReport(BaseModel):
@@ -117,6 +131,56 @@ class CaptionUpload(BaseModel):
 class CaptionStored(BaseModel):
     asset_id: uuid.UUID
     model_id: str
+
+
+class ExportRecord(BaseModel):
+    """What an ``export_edit`` job reports in ``result["export"]`` (DEV-007)."""
+
+    path: Annotated[str, StringConstraints(min_length=1, max_length=4096)]
+    format: Literal["jpeg", "tiff"]
+    bit_depth: Literal[8, 16]
+    colour_space: Annotated[str, StringConstraints(max_length=40)]
+    quality: int | None = None
+    width: int = Field(ge=1)
+    height: int = Field(ge=1)
+    size_bytes: int = Field(ge=1)
+    sha256: Annotated[str, StringConstraints(min_length=64, max_length=64)]
+    engine: Annotated[str, StringConstraints(max_length=40)]
+    engine_version: Annotated[str, StringConstraints(max_length=200)]
+    warnings: list[str] = Field(default_factory=list)
+
+
+def _record_export(db: DbDep, job: Job, result: dict[str, Any]) -> None:
+    try:
+        record = ExportRecord.model_validate(result.get("export") or {})
+    except ValueError as exc:
+        logger.warning("export.invalid_result", extra={"job_id": str(job.id), "error": str(exc)})
+        return
+    session_id = job.params.get("session_id")
+    session = db.get(EditSession, uuid.UUID(session_id)) if session_id else None
+    db.add(
+        EditExport(
+            asset_id=uuid.UUID(job.params["asset_id"]),
+            session_id=session.id if session else None,
+            job_id=job.id,
+            step_seq=int(job.params.get("step_seq", 0)),
+            settings=job.params.get("settings") or {},
+            engine=record.engine,
+            engine_version=record.engine_version,
+            format=record.format,
+            bit_depth=record.bit_depth,
+            colour_space=record.colour_space,
+            quality=record.quality,
+            width=record.width,
+            height=record.height,
+            host=job.host or "",
+            path=record.path,
+            size_bytes=record.size_bytes,
+            sha256=record.sha256,
+            warnings=record.warnings,
+            created_by=job.requested_by,
+        )
+    )
 
 
 def _root_or_404(db: DbDep, root_id: uuid.UUID) -> StorageRoot:
@@ -278,6 +342,41 @@ async def upload_preview(
     return ThumbnailStored(sha256=sha)
 
 
+@router.put(
+    "/edit-sessions/{session_id}/preview",
+    response_model=ThumbnailStored,
+    openapi_extra={"requestBody": {"required": True, "content": {"image/jpeg": {"schema": {}}}}},
+)
+async def upload_edit_preview(
+    session_id: uuid.UUID,
+    render_key: Annotated[str, StringConstraints(min_length=64, max_length=64)],
+    engine_version: Annotated[str, StringConstraints(max_length=200)],
+    request: Request,
+    db: DbDep,
+    previews: EditPreviewsDep,
+    settings: SettingsDep,
+    _worker: WorkerDep,
+) -> ThumbnailStored:
+    """A rendered develop preview; ``render_key`` says which settings it shows."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > settings.preview_max_bytes:
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Preview too large")
+    session = db.get(EditSession, session_id)
+    if session is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Edit version not found")
+    data = await request.body()
+    try:
+        sha = previews.save(session_id, data, settings.preview_max_bytes)
+    except InvalidThumbnailError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    session.preview_sha256 = sha
+    session.preview_key = render_key
+    session.preview_engine_version = engine_version
+    session.preview_rendered_at = datetime.now(UTC)
+    db.commit()
+    return ThumbnailStored(sha256=sha)
+
+
 @router.get("/embeddings/pending", response_model=list[PendingEmbedding])
 def pending_embeddings(
     model_id: Annotated[str, StringConstraints(min_length=1, max_length=120)],
@@ -371,17 +470,22 @@ def upload_caption(
 def claim_job(
     body: ClaimRequest, db: DbDep, settings: SettingsDep, _worker: WorkerDep
 ) -> JobOut | Response:
-    job = job_service.claim_next(
-        db,
-        host=body.host,
-        worker_id=body.worker_id,
-        now=datetime.now(UTC),
-        stale_after=timedelta(seconds=settings.job_stale_after_s),
-        job_types=body.job_types,
-    )
-    if job is None:
+    deadline = time.monotonic() + body.wait_s
+    while True:
+        job = job_service.claim_next(
+            db,
+            host=body.host,
+            worker_id=body.worker_id,
+            now=datetime.now(UTC),
+            stale_after=timedelta(seconds=settings.job_stale_after_s),
+            job_types=body.job_types,
+        )
+        if job is not None:
+            break
         db.rollback()
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+        if time.monotonic() >= deadline:
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
+        time.sleep(CLAIM_POLL_S)
     db.commit()
     logger.info("job.claimed", extra={"job_id": str(job.id), "worker_id": body.worker_id})
     return JobOut.model_validate(job)
@@ -433,6 +537,8 @@ def job_complete(
                 result["excluded"] = outcome.excluded
             removed_assets = outcome.removed_asset_ids
             job.result = result
+    if job.job_type == JobType.EXPORT_EDIT and was_running and body.succeeded:
+        _record_export(db, job, result)
     db.commit()
     for asset_id in removed_assets:
         thumbs.delete(asset_id)

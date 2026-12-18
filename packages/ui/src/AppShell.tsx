@@ -35,6 +35,7 @@ import type {
   Location,
 } from "@fotomind/api-client";
 import { AlbumsView } from "./AlbumsView";
+import { DevelopView } from "./DevelopView";
 import { LibraryView } from "./LibraryView";
 import { MapView, type MapFocus } from "./MapView";
 import { SourcesView } from "./SourcesView";
@@ -53,15 +54,18 @@ type View =
   | { kind: "library"; type: MediaFilter }
   | { kind: "albums"; albumId: string | null }
   | { kind: "map"; focus: MapFocus | null }
-  | { kind: "sources" };
+  | { kind: "sources" }
+  | { kind: "develop"; assetId: string | null };
 
 type Icon = ComponentType<LucideProps>;
 
-const WORKSPACES: { label: string; icon: Icon; ready: boolean }[] = [
-  { label: "Library", icon: Library, ready: true },
-  { label: "Develop", icon: SlidersHorizontal, ready: false },
-  { label: "AI Studio", icon: Sparkles, ready: false },
-  { label: "Media", icon: Clapperboard, ready: false },
+type WorkspaceId = "library" | "develop" | "ai" | "media";
+
+const WORKSPACES: { id: WorkspaceId; label: string; icon: Icon; ready: boolean }[] = [
+  { id: "library", label: "Library", icon: Library, ready: true },
+  { id: "develop", label: "Develop", icon: SlidersHorizontal, ready: true },
+  { id: "ai", label: "AI Studio", icon: Sparkles, ready: false },
+  { id: "media", label: "Media", icon: Clapperboard, ready: false },
 ];
 
 const MEDIA_TITLES: Record<MediaFilter, string> = {
@@ -139,6 +143,8 @@ export function AppShell({ client, surface }: AppShellProps) {
   const [catalogVersion, setCatalogVersion] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchTimer = useRef<number | undefined>(undefined);
+  const lastBrowse = useRef<View>({ kind: "library", type: "all" });
+  const lastDeveloped = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,6 +199,14 @@ export function AppShell({ client, surface }: AppShellProps) {
     [],
   );
 
+  const develop = useCallback((assetId: string | null) => {
+    if (assetId) lastDeveloped.current = assetId;
+    setView((current) => {
+      if (current.kind !== "develop") lastBrowse.current = current;
+      return { kind: "develop", assetId };
+    });
+  }, []);
+
   const clearSearch = useCallback(() => {
     window.clearTimeout(searchTimer.current);
     setSearchText("");
@@ -202,7 +216,11 @@ export function AppShell({ client, surface }: AppShellProps) {
   function changeSearch(text: string) {
     setSearchText(text);
     // Search applies to a library grid; jump to "All media" from pages without one.
-    if (view.kind === "sources" || (view.kind === "albums" && view.albumId === null)) {
+    if (
+      view.kind === "sources" ||
+      view.kind === "develop" ||
+      (view.kind === "albums" && view.albumId === null)
+    ) {
       setView({ kind: "library", type: "all" });
     }
     window.clearTimeout(searchTimer.current);
@@ -212,6 +230,7 @@ export function AppShell({ client, surface }: AppShellProps) {
   const typeCount = (type: string) => facets?.types?.find((t) => t.value === type)?.count ?? 0;
   const isMedia = (type: MediaFilter) => view.kind === "library" && view.type === type;
   const user = userState.kind === "ready" ? userState.user : null;
+  const workspace: WorkspaceId = view.kind === "develop" ? "develop" : "library";
 
   let content: ReactNode;
   if (userState.kind === "error") {
@@ -235,6 +254,16 @@ export function AppShell({ client, surface }: AppShellProps) {
         onClearSearch={clearSearch}
         onCatalogChanged={catalogChanged}
         onShowOnMap={showOnMap}
+        onDevelop={develop}
+      />
+    );
+  } else if (view.kind === "develop") {
+    content = (
+      <DevelopView
+        client={client}
+        assetId={view.assetId}
+        onPickAsset={develop}
+        onBack={() => setView(lastBrowse.current)}
       />
     );
   } else if (view.kind === "map") {
@@ -246,6 +275,7 @@ export function AppShell({ client, surface }: AppShellProps) {
         tagSuggestions={facets?.tags.map((t) => t.value) ?? []}
         focus={view.focus}
         onCatalogChanged={catalogChanged}
+        onDevelop={develop}
       />
     );
   } else if (view.kind === "albums") {
@@ -256,7 +286,7 @@ export function AppShell({ client, surface }: AppShellProps) {
         albumId={view.albumId}
         onOpen={(albumId) => setView({ kind: "albums", albumId })}
         onChanged={catalogChanged}
-        library={{ query, facets, onClearSearch: clearSearch }}
+        library={{ query, facets, onClearSearch: clearSearch, onDevelop: develop }}
       />
     );
   } else {
@@ -274,15 +304,23 @@ export function AppShell({ client, surface }: AppShellProps) {
         </div>
 
         <nav className="fm-workspaces" aria-label="Workspaces">
-          {WORKSPACES.map(({ label, icon: WorkspaceIcon, ready }) => (
+          {WORKSPACES.map(({ id, label, icon: WorkspaceIcon, ready }) => (
             <button
-              key={label}
+              key={id}
               type="button"
               className="fm-workspace"
-              aria-current={ready ? "page" : undefined}
+              aria-current={id === workspace ? "page" : undefined}
               disabled={!ready}
               title={ready ? label : `${label}: coming in a later milestone`}
-              onClick={() => setView({ kind: "library", type: "all" })}
+              onClick={() =>
+                id === "develop"
+                  ? develop(lastDeveloped.current)
+                  : setView(
+                      workspace === "develop"
+                        ? lastBrowse.current
+                        : { kind: "library", type: "all" },
+                    )
+              }
             >
               <WorkspaceIcon aria-hidden="true" />
               <span>{label}</span>

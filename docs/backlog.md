@@ -92,9 +92,34 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
 
 ## EPIC 6: RAW and conventional development
 
-⬜ 6.1 CR2/ARW/JPEG samples · 6.2 rawpy/LibRaw · 6.3 RawTherapee spike · 6.4 Quality comparison ·
-6.5 Edit-settings schema · 6.6 Preview renderer · 6.7 Edit history · 6.8 JPEG/TIFF export ·
-6.9 Lens profiles
+- ✅ 6.1 CR2/ARW/JPEG samples: one Sony ARW (6024×4024) and one Canon CR2 (5208×3476) from the
+  library checked against their embedded camera JPEGs (kept out of the repo); these are the only
+  camera bodies in use, other photos are phone JPEGs
+- ✅ 6.2 rawpy/LibRaw adapter behind the `DevelopEngine` port (ADR-0004): linear 16-bit decode,
+  half-size decode for previews, float32 NumPy pipeline `fotomind-pipeline 1`; JPEG/TIFF/PNG
+  sources go through the same pipeline. Real-RAW findings: LibRaw `Blend` highlights rendered
+  ~1.4 EV dark with magenta clipped highlights, so decoding uses `Clip`, plus a RAW-only base look
+  (+1.3 EV baseline, highlight shoulder, S-curve; `fotomind-pipeline 2`). 2048 px preview ≈ 0.4–0.9 s
+  cold / 0.2 s cached, full-size render ≈ 1.5–1.8 s on the PC
+- ✅ 6.3 RawTherapee spike: `rawtherapee-cli` adapter that writes a `.pp3` from the recipe
+  (exposure, contrast, saturation, shadows/highlights, rotate/flip/straighten, Lensfun). Verified
+  with RawTherapee 5.13 (installed via `winget install RawTherapee.RawTherapee`) on the 6.1 files:
+  rotation sign, Lensfun auto, ~1 s previews / ~1.9 s full size
+- ✅ 6.4 Quality comparison on the two camera bodies in use (Sony ARW, Canon CR2; phone photos
+  are JPEG). LibRaw base look is closest to the camera JPEGs; RawTherapee gets a fixed RAW base
+  look (+0.9 EV, highlight compression 50, contrast +5) matching LibRaw within ~0.03 on the
+  10th/50th/90th percentiles, and is the engine with lens correction
+- ✅ 6.5 Edit-settings schema `DevelopSettings` v1 (strict, canonical JSON, sha256 render key)
+- ✅ 6.6 Preview renderer: `render_edit` jobs (priority over scans, superseded renders cancelled,
+  long-poll claim) upload a 2048 px preview tagged with the engine version
+- ✅ 6.7 Edit history: named versions (`edit_session`) with linear undo/redo steps (`edit_step`),
+  jump to any step, duplicate and reset
+- ✅ 6.8 JPEG/TIFF export: 8-bit JPEG or 8/16-bit TIFF with sRGB ICC, written to
+  `FOTOMIND_EXPORT_DIR` on the PC (never inside a storage root, never overwriting), recorded in
+  `edit_export` with the full recipe and engine version
+- ⬜ 6.9 Lens profiles (Lensfun in the LibRaw pipeline; today only the RawTherapee adapter can apply them)
+- ✅ Develop workspace UI: versions, engine picker, grouped sliders with numeric input and resets,
+  before/after (`\`), undo/redo (Ctrl+Z/Ctrl+Y), clickable history, export panel
 
 ## EPIC 7: AI enhancement
 
