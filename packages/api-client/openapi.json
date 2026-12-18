@@ -897,6 +897,48 @@
         }
       }
     },
+    "/api/v1/develop/auto": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Auto Develop",
+        "description": "Queue an automatic starting edit (\"Auto\" version + preview) for photos without edits.",
+        "operationId": "auto_develop_api_v1_develop_auto_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoDevelopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoDevelopQueued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/develop/engines": {
       "get": {
         "tags": [
@@ -2999,6 +3041,109 @@
         }
       }
     },
+    "/api/v1/worker/auto-develop/sources": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Auto Develop Sources",
+        "description": "Where each original lives, or why it should be skipped (checked when it is processed,\nso photos edited after the job was queued are left alone).",
+        "operationId": "auto_develop_sources_api_v1_worker_auto_develop_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoSourcesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutoSource"
+                  },
+                  "type": "array",
+                  "title": "Response Auto Develop Sources Api V1 Worker Auto Develop Sources Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/worker/assets/{asset_id}/auto-edit": {
+      "post": {
+        "tags": [
+          "worker"
+        ],
+        "summary": "Create Auto Edit",
+        "description": "Record the worker's auto settings as an \"Auto\" version (only if still unedited).",
+        "operationId": "create_auto_edit_api_v1_worker_assets__asset_id__auto_edit_post",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoEditCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoEditCreated"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The photo was edited meanwhile"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/worker/embeddings/pending": {
       "get": {
         "tags": [
@@ -4066,6 +4211,152 @@
         "type": "object",
         "title": "AssetUpdate",
         "description": "Fields left out are unchanged. ``tags`` replaces the asset's tags."
+      },
+      "AutoDevelopQueued": {
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "queued",
+          "skipped"
+        ],
+        "title": "AutoDevelopQueued"
+      },
+      "AutoDevelopRequest": {
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10000,
+            "minItems": 1,
+            "title": "Asset Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_ids"
+        ],
+        "title": "AutoDevelopRequest"
+      },
+      "AutoEditCreate": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/DevelopSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "title": "AutoEditCreate"
+      },
+      "AutoEditCreated": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "render_key": {
+            "type": "string",
+            "title": "Render Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "render_key"
+        ],
+        "title": "AutoEditCreated"
+      },
+      "AutoSource": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asset Id"
+          },
+          "storage_root_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Root Id"
+          },
+          "relative_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Path"
+          },
+          "skip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id"
+        ],
+        "title": "AutoSource"
+      },
+      "AutoSourcesRequest": {
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Asset Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_ids"
+        ],
+        "title": "AutoSourcesRequest"
       },
       "Availability": {
         "type": "string",
@@ -5227,6 +5518,15 @@
             },
             "type": "array",
             "title": "Orphaned Asset Ids"
+          },
+          "new_asset_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "New Asset Ids",
+            "default": []
           }
         },
         "type": "object",

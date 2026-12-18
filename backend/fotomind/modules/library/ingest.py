@@ -95,6 +95,8 @@ class IngestResult(BaseModel):
     unchanged_seen: int
     # Assets left without files (content changed); their thumbnails should be removed.
     orphaned_asset_ids: list[uuid.UUID]
+    # Assets this batch created (new content), e.g. for auto develop on import.
+    new_asset_ids: list[uuid.UUID] = []
 
 
 def _apply_report(asset: MediaAsset, report: FileReport, display_name: str) -> None:
@@ -193,6 +195,7 @@ def ingest_batch(
     touched_assets: set[uuid.UUID] = set()
     previous_assets: set[uuid.UUID] = set()
 
+    created: list[uuid.UUID] = []
     for report in batch.files:
         display_name = report.relative_path.rsplit("/", 1)[-1]
         file = session.scalar(
@@ -212,6 +215,7 @@ def ingest_batch(
                 _apply_report(asset, report, display_name)
                 session.add(asset)
                 session.flush()
+                created.append(asset.id)
             file.asset = asset
             file.sha256 = report.sha256
         elif file is None:
@@ -223,6 +227,7 @@ def ingest_batch(
                 _apply_report(asset, report, display_name)
                 session.add(asset)
                 session.flush()
+                created.append(asset.id)
             file = MediaFile(
                 asset=asset,
                 storage_root_id=root.id,
@@ -280,7 +285,12 @@ def ingest_batch(
                 session.delete(asset)
                 orphaned.append(asset_id)
     session.flush()
-    return IngestResult(files=results, unchanged_seen=unchanged_seen, orphaned_asset_ids=orphaned)
+    return IngestResult(
+        files=results,
+        unchanged_seen=unchanged_seen,
+        orphaned_asset_ids=orphaned,
+        new_asset_ids=[a for a in created if a not in set(orphaned)],
+    )
 
 
 def recompute_asset_availability(session: Session, root_id: uuid.UUID) -> None:

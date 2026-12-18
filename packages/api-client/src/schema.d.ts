@@ -270,6 +270,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/develop/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auto Develop
+         * @description Queue an automatic starting edit ("Auto" version + preview) for photos without edits.
+         */
+        post: operations["auto_develop_api_v1_develop_auto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/develop/engines": {
         parameters: {
             query?: never;
@@ -842,6 +862,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/worker/auto-develop/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auto Develop Sources
+         * @description Where each original lives, or why it should be skipped (checked when it is processed,
+         *     so photos edited after the job was queued are left alone).
+         */
+        post: operations["auto_develop_sources_api_v1_worker_auto_develop_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/worker/assets/{asset_id}/auto-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Auto Edit
+         * @description Record the worker's auto settings as an "Auto" version (only if still unedited).
+         */
+        post: operations["create_auto_edit_api_v1_worker_assets__asset_id__auto_edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/worker/embeddings/pending": {
         parameters: {
             query?: never;
@@ -1199,6 +1260,52 @@ export interface components {
             /** Tags */
             tags?: string[] | null;
             metadata?: components["schemas"]["MetadataEdit"] | null;
+        };
+        /** AutoDevelopQueued */
+        AutoDevelopQueued: {
+            job: components["schemas"]["JobOut"] | null;
+            /** Queued */
+            queued: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** AutoDevelopRequest */
+        AutoDevelopRequest: {
+            /** Asset Ids */
+            asset_ids: string[];
+        };
+        /** AutoEditCreate */
+        AutoEditCreate: {
+            settings: components["schemas"]["DevelopSettings"];
+        };
+        /** AutoEditCreated */
+        AutoEditCreated: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Render Key */
+            render_key: string;
+        };
+        /** AutoSource */
+        AutoSource: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Storage Root Id */
+            storage_root_id?: string | null;
+            /** Relative Path */
+            relative_path?: string | null;
+            /** Skip */
+            skip?: string | null;
+        };
+        /** AutoSourcesRequest */
+        AutoSourcesRequest: {
+            /** Asset Ids */
+            asset_ids: string[];
         };
         /**
          * Availability
@@ -1667,6 +1774,11 @@ export interface components {
             unchanged_seen: number;
             /** Orphaned Asset Ids */
             orphaned_asset_ids: string[];
+            /**
+             * New Asset Ids
+             * @default []
+             */
+            new_asset_ids: string[];
         };
         /** IngestedFile */
         IngestedFile: {
@@ -2780,6 +2892,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlbumOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auto_develop_api_v1_develop_auto_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoDevelopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoDevelopQueued"];
                 };
             };
             /** @description Validation Error */
@@ -3973,6 +4118,81 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ThumbnailStored"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auto_develop_sources_api_v1_worker_auto_develop_sources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoSourcesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoSource"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_auto_edit_api_v1_worker_assets__asset_id__auto_edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoEditCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoEditCreated"];
+                };
+            };
+            /** @description The photo was edited meanwhile */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

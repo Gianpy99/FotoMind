@@ -54,6 +54,7 @@ export type EditExport = Schemas["EditExportOut"];
 export type DevelopEngine = Schemas["EngineOut"];
 export type DevelopEngineId = Schemas["SessionCreate"]["engine"];
 export type PreviewQueued = Schemas["PreviewQueued"];
+export type AutoDevelopQueued = Schemas["AutoDevelopQueued"];
 export type EditSessionCreate = Partial<Schemas["SessionCreate"]>;
 export type EditSessionUpdate = Schemas["SessionUpdate"];
 export type ExportCreate = WithOptional<
@@ -147,6 +148,8 @@ export interface FotoMindClient {
   setEditHead(id: string, seq: number): Promise<EditSession>;
   /** Queue a preview render on the PC worker; `job` is null when the preview is current. */
   requestEditPreview(id: string, maxPx?: number): Promise<PreviewQueued>;
+  /** Queue an "Auto" starting edit for the photos among `assetIds` that have no edits yet. */
+  autoDevelop(assetIds: string[]): Promise<AutoDevelopQueued>;
   createExport(body: ExportCreate): Promise<Job>;
   listExports(params?: {
     asset_id?: string;
@@ -262,6 +265,8 @@ export function createClient(baseUrl = "", fetchImpl: typeof fetch = fetch): Fot
         `/api/v1/edit-sessions/${id(sessionId)}/preview`,
         maxPx === undefined ? {} : { max_px: maxPx },
       ),
+    autoDevelop: (assetIds) =>
+      post<AutoDevelopQueued>("/api/v1/develop/auto", { asset_ids: assetIds }),
     createExport: (body) => post<Job>("/api/v1/exports", body),
     listExports: (params = {}) => get<EditExport[]>(`/api/v1/exports${query(params)}`),
     url: (path) => `${root}${path}`,

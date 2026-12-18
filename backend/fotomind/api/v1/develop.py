@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from fotomind.api.auth import UserDep
@@ -39,6 +39,8 @@ DEVELOPABLE_SUFFIXES = (
     ".jpg", ".jpeg", ".png", ".tif", ".tiff",
 )  # fmt: skip
 PREVIEW_PX = 2048
+AUTO_SESSION_NAME = "Auto"
+MAX_AUTO_ASSETS = 10000
 
 
 class EngineOut(BaseModel):
@@ -121,6 +123,18 @@ class ExportCreate(BaseModel):
         if self.format == "jpeg" and self.bit_depth != 8:
             raise ValueError("JPEG exports are 8-bit")
         return self
+
+
+class AutoDevelopRequest(BaseModel):
+    asset_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_AUTO_ASSETS)
+
+
+class AutoDevelopQueued(BaseModel):
+    # None when every photo was skipped.
+    job: JobOut | None
+    queued: int
+    # Not photos, or already edited (auto develop never touches existing versions).
+    skipped: int
 
 
 class EditExportOut(BaseModel):
@@ -235,6 +249,34 @@ def _job_params(
         "settings": settings.canonical(),
         "render_key": render_key(settings, session.engine),
     }
+
+
+def unedited_photos(db: Session, asset_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """The photos among ``asset_ids`` that have no edit version yet, in the given order."""
+    has_edit = exists().where(EditSession.asset_id == MediaAsset.id)
+    found: set[uuid.UUID] = set()
+    for i in range(0, len(asset_ids), 1000):
+        chunk = asset_ids[i : i + 1000]
+        found.update(
+            db.scalars(
+                select(MediaAsset.id).where(
+                    MediaAsset.id.in_(chunk), MediaAsset.asset_type == AssetType.PHOTO, ~has_edit
+                )
+            )
+        )
+    return [a for a in dict.fromkeys(asset_ids) if a in found]
+
+
+@router.post("/develop/auto", response_model=AutoDevelopQueued)
+def auto_develop(body: AutoDevelopRequest, db: DbDep, user: UserDep) -> AutoDevelopQueued:
+    """Queue an automatic starting edit ("Auto" version + preview) for photos without edits."""
+    todo = unedited_photos(db, body.asset_ids)
+    skipped = len(set(body.asset_ids)) - len(todo)
+    if not todo:
+        return AutoDevelopQueued(job=None, queued=0, skipped=skipped)
+    job = job_service.queue_auto_develop(db, todo, user.username)
+    db.commit()
+    return AutoDevelopQueued(job=JobOut.model_validate(job), queued=len(todo), skipped=skipped)
 
 
 @router.get("/develop/engines", response_model=list[EngineOut])

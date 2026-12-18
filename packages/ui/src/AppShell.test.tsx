@@ -271,6 +271,11 @@ function makeClient(overrides: Partial<FotoMindClient> = {}): FotoMindClient {
     setEditHead: async () => editSession(),
     requestEditPreview: async () => ({ session: editSession(), job: null }),
     createExport: async () => ({ ...queuedJob, job_type: "export_edit" }),
+    autoDevelop: async (assetIds) => ({
+      job: { ...queuedJob, job_type: "auto_develop" },
+      queued: assetIds.length - 1,
+      skipped: 1,
+    }),
     listExports: async () => [],
     url: (path) => path,
     ...overrides,
@@ -409,7 +414,13 @@ describe("AppShell", () => {
   it("selects several items and applies bulk actions", async () => {
     const bulkUpdateAssets = vi.fn(makeClient().bulkUpdateAssets);
     const createAlbum = vi.fn(makeClient().createAlbum);
-    render(<AppShell client={makeClient({ bulkUpdateAssets, createAlbum })} surface="web" />);
+    const autoDevelop = vi.fn(makeClient().autoDevelop);
+    render(
+      <AppShell
+        client={makeClient({ bulkUpdateAssets, createAlbum, autoDevelop })}
+        surface="web"
+      />,
+    );
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select IMG_1.jpg" }));
     // While selecting, clicking a tile toggles it instead of opening the viewer.
     fireEvent.click(screen.getByTitle("IMG_2.jpg"));
@@ -429,6 +440,14 @@ describe("AppShell", () => {
     expect(createAlbum).toHaveBeenCalledWith({ name: "Summer", asset_ids: ["a1", "a2"] });
     expect(await screen.findByText(/Created album “Summer”/)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Auto develop" }));
+    expect(autoDevelop).toHaveBeenCalledWith(["a1", "a2"]);
+    expect(
+      await screen.findByText(
+        "Auto-developing 1 photo(s) on the PC (1 skipped: already edited or not photos)",
+      ),
+    ).toBeTruthy();
   });
 
   it("shows RAW+JPG badge on paired shots and loads the larger preview in the viewer", async () => {

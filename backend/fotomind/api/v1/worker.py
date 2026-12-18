@@ -21,6 +21,7 @@ from fotomind.api.deps import (
     ThumbsDep,
     WorkerDep,
 )
+from fotomind.api.v1.develop import AUTO_SESSION_NAME, develop_source, unedited_photos
 from fotomind.api.v1.schemas import JobOut, StorageRootOut, thumbnail_url
 from fotomind.api.v1.storage import roots_with_counts
 from fotomind.application import jobs as job_service
@@ -34,6 +35,9 @@ from fotomind.infrastructure.db.models import (
     MediaFile,
     StorageRoot,
 )
+from fotomind.modules.editing import history
+from fotomind.modules.editing.settings import DevelopSettings, render_key
+from fotomind.modules.imaging.engine import DEFAULT_ENGINE
 from fotomind.modules.library.ingest import (
     IngestBatch,
     IngestResult,
@@ -183,6 +187,27 @@ def _record_export(db: DbDep, job: Job, result: dict[str, Any]) -> None:
     )
 
 
+class AutoSourcesRequest(BaseModel):
+    asset_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+
+
+class AutoSource(BaseModel):
+    asset_id: uuid.UUID
+    storage_root_id: uuid.UUID | None = None
+    relative_path: str | None = None
+    # Why the photo is not auto-developed (already edited, offline, not a photo...).
+    skip: str | None = None
+
+
+class AutoEditCreate(BaseModel):
+    settings: DevelopSettings
+
+
+class AutoEditCreated(BaseModel):
+    session_id: uuid.UUID
+    render_key: str
+
+
 def _root_or_404(db: DbDep, root_id: uuid.UUID) -> StorageRoot:
     root = db.get(StorageRoot, root_id)
     if root is None:
@@ -273,10 +298,15 @@ def ingest(
     db: DbDep,
     thumbs: ThumbsDep,
     previews: PreviewsDep,
+    settings: SettingsDep,
     _worker: WorkerDep,
 ) -> IngestResult:
     root = _root_or_404(db, root_id)
     result = ingest_batch(db, root, body, datetime.now(UTC))
+    if settings.auto_develop_on_import and result.new_asset_ids:
+        new_photos = unedited_photos(db, result.new_asset_ids)
+        if new_photos:
+            job_service.queue_auto_develop(db, new_photos, "auto-import", on_import=True)
     db.commit()
     for asset_id in result.orphaned_asset_ids:
         thumbs.delete(asset_id)
@@ -375,6 +405,63 @@ async def upload_edit_preview(
     session.preview_rendered_at = datetime.now(UTC)
     db.commit()
     return ThumbnailStored(sha256=sha)
+
+
+@router.post("/auto-develop/sources", response_model=list[AutoSource])
+def auto_develop_sources(
+    body: AutoSourcesRequest, db: DbDep, _worker: WorkerDep
+) -> list[AutoSource]:
+    """Where each original lives, or why it should be skipped (checked when it is processed,
+    so photos edited after the job was queued are left alone)."""
+    todo = set(unedited_photos(db, body.asset_ids))
+    out: list[AutoSource] = []
+    for asset_id in body.asset_ids:
+        asset = db.get(MediaAsset, asset_id)
+        if asset is None:
+            out.append(AutoSource(asset_id=asset_id, skip="Asset not found"))
+            continue
+        if asset_id not in todo:
+            out.append(AutoSource(asset_id=asset_id, skip="Already edited or not a photo"))
+            continue
+        try:
+            file, root = develop_source(db, asset)
+        except HTTPException as exc:
+            out.append(AutoSource(asset_id=asset_id, skip=str(exc.detail)))
+            continue
+        out.append(
+            AutoSource(asset_id=asset_id, storage_root_id=root.id, relative_path=file.relative_path)
+        )
+    return out
+
+
+@router.post(
+    "/assets/{asset_id}/auto-edit",
+    response_model=AutoEditCreated,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "The photo was edited meanwhile"}},
+)
+def create_auto_edit(
+    asset_id: uuid.UUID, body: AutoEditCreate, db: DbDep, _worker: WorkerDep
+) -> AutoEditCreated:
+    """Record the worker's auto settings as an "Auto" version (only if still unedited)."""
+    asset = db.get(MediaAsset, asset_id)
+    if asset is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Asset not found")
+    if not unedited_photos(db, [asset_id]):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The photo already has an edit")
+    session = history.create_session(
+        db,
+        asset,
+        name=AUTO_SESSION_NAME,
+        engine=DEFAULT_ENGINE,
+        settings=body.settings,
+        created_by="auto",
+        label="Auto",
+    )
+    db.commit()
+    return AutoEditCreated(
+        session_id=session.id, render_key=render_key(body.settings, DEFAULT_ENGINE)
+    )
 
 
 @router.get("/embeddings/pending", response_model=list[PendingEmbedding])

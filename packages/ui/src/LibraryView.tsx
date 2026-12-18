@@ -22,6 +22,7 @@ import {
   Pencil,
   Play,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import type {
@@ -441,6 +442,16 @@ export function LibraryView({
     });
   }
 
+  function autoDevelopSelection() {
+    void bulk(async () => {
+      const { queued, skipped } = await client.autoDevelop(ids);
+      const note = skipped ? ` (${skipped} skipped: already edited or not photos)` : "";
+      return queued
+        ? `Auto-developing ${queued} photo(s) on the PC${note}`
+        : `Nothing to auto-develop${note}`;
+    });
+  }
+
   /** Edit info of the whole selection; errors are shown by the editor. */
   async function editSelection(metadata: MetadataEdit) {
     let updated = 0;
@@ -747,6 +758,16 @@ export function LibraryView({
             >
               <Pencil aria-hidden="true" />
               Edit info…
+            </button>
+            <button
+              type="button"
+              className="fm-btn"
+              disabled={busy}
+              onClick={autoDevelopSelection}
+              title="Give each unedited photo an automatic starting edit (an Auto version)"
+            >
+              <Wand2 aria-hidden="true" />
+              Auto develop
             </button>
             <span className="fm-bulkbar-end">
               <button

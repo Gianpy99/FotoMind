@@ -117,6 +117,11 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
 - ✅ 6.8 JPEG/TIFF export: 8-bit JPEG or 8/16-bit TIFF with sRGB ICC, written to
   `FOTOMIND_EXPORT_DIR` on the PC (never inside a storage root, never overwriting), recorded in
   `edit_export` with the full recipe and engine version
+- ✅ 6.10 Auto develop: per-photo analysed starting edit (white balance from near-neutral
+  mid-tones, exposure to a mid-grey median, highlight/shadow recovery from clipping, contrast and
+  saturation from spread/chroma; half strength for phone JPEGs), saved as an "Auto" version with
+  a preview. Runs from the Library selection bar and on new photos after each scan
+  (`AUTO_DEVELOP_ON_IMPORT`); photos that already have edits are skipped.
 - ⬜ 6.9 Lens profiles (Lensfun in the LibRaw pipeline; today only the RawTherapee adapter can apply them)
 - ✅ Develop workspace UI: versions, engine picker, grouped sliders with numeric input and resets,
   before/after (`\`), undo/redo (Ctrl+Z/Ctrl+Y), clickable history, export panel

@@ -67,3 +67,5 @@ class JobType(StrEnum):
     # EPIC 6: develop previews (interactive, claimed first) and exports on the worker host.
     RENDER_EDIT = "render_edit"
     EXPORT_EDIT = "export_edit"
+    # Per-photo automatic starting edit (an "Auto" version + preview) for a list of assets.
+    AUTO_DEVELOP = "auto_develop"

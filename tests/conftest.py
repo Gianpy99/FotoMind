@@ -47,6 +47,8 @@ def db_app_factory(tmp_path: Path):
         overrides.setdefault("data_dir", tmp_path / "data")
         overrides.setdefault("database_url", f"sqlite:///{(tmp_path / 'catalog.db').as_posix()}")
         overrides.setdefault("run_migrations_on_startup", False)
+        # Scans would otherwise queue auto-develop jobs ahead of the jobs a test claims.
+        overrides.setdefault("auto_develop_on_import", False)
         settings = make_settings(**overrides)
         Base.metadata.create_all(get_engine(settings))
         return create_app(settings)

@@ -157,6 +157,36 @@ def queue_export(
     return job
 
 
+def queue_auto_develop(
+    session: Session,
+    asset_ids: list[uuid.UUID],
+    requested_by: str | None,
+    *,
+    on_import: bool = False,
+) -> Job:
+    """Queue auto develop for ``asset_ids``. Import batches extend a still-queued import job,
+    so one scan yields one job instead of one per ingest batch."""
+    ids = [str(a) for a in asset_ids]
+    if on_import:
+        queued = session.scalars(
+            select(Job).where(Job.job_type == JobType.AUTO_DEVELOP, Job.status == JobStatus.QUEUED)
+        )
+        for job in queued:
+            if job.params.get("on_import"):
+                known = set(job.params["asset_ids"])
+                job.params = {
+                    **job.params,
+                    "asset_ids": job.params["asset_ids"] + [a for a in ids if a not in known],
+                }
+                session.flush()
+                return job
+    params: dict[str, Any] = {"asset_ids": ids, "on_import": on_import}
+    job = _job(JobType.AUTO_DEVELOP, None, None, params, requested_by)
+    session.add(job)
+    session.flush()
+    return job
+
+
 def claim_next(
     session: Session,
     host: str,

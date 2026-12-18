@@ -164,6 +164,10 @@ class LibRawEngine:
                 self._cache.popitem(last=False)
         return decoded
 
+    def decode(self, source: Path, max_px: int | None) -> np.ndarray:
+        """Scene-linear pixels with the camera white balance (shares the preview cache)."""
+        return self._decode(RenderRequest(source=source, settings=DevelopSettings(), max_px=max_px))
+
     def render(self, request: RenderRequest) -> Rendered:
         linear = self._decode(request)
         scene_referred = request.source.suffix.lower() in RAW_SUFFIXES

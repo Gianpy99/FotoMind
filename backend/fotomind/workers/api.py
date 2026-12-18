@@ -117,6 +117,21 @@ class WorkerApi:
         )
         self._json(resp)
 
+    def auto_develop_sources(self, asset_ids: list[str]) -> list[dict]:
+        resp = self.client.post(
+            "/api/v1/worker/auto-develop/sources", json={"asset_ids": asset_ids}
+        )
+        return self._json(resp)
+
+    def create_auto_edit(self, asset_id: str, settings: dict) -> dict | None:
+        """Record an "Auto" version; ``None`` when the photo was edited meanwhile."""
+        resp = self.client.post(
+            f"/api/v1/worker/assets/{asset_id}/auto-edit", json={"settings": settings}
+        )
+        if resp.status_code == httpx.codes.CONFLICT:
+            return None
+        return self._json(resp)
+
     def progress(
         self, job_id: str, worker_id: str, done: int, total: int | None, message: str | None
     ) -> bool:

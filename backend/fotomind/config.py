@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     worker_token: SecretStr | None = None
     # A worker holding a job longer than this without a heartbeat loses it to the next claim.
     job_stale_after_s: int = 900
+    # After each completed scan, auto-develop newly added photos (an "Auto" edit version).
+    auto_develop_on_import: bool = True
     thumbnail_max_bytes: int = 2 * 1024 * 1024
     preview_max_bytes: int = 5 * 1024 * 1024
 

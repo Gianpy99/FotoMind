@@ -11,16 +11,21 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+import httpx
+
 from fotomind.modules.editing.settings import parse_settings
+from fotomind.modules.imaging.auto import auto_settings
 from fotomind.modules.imaging.encode import encode, encode_jpeg
 from fotomind.modules.imaging.engine import DevelopEngine, EngineUnavailableError, RenderRequest
-from fotomind.modules.imaging.libraw import LibRawEngine
+from fotomind.modules.imaging.libraw import RAW_SUFFIXES, LibRawEngine
 from fotomind.modules.imaging.rawtherapee import RawTherapeeEngine
 from fotomind.modules.storage.paths import UnsafePathError, normalise_relative_path
 from fotomind.workers.api import WorkerApi
 from fotomind.workers.config import WorkerSettings
 
 PREVIEW_QUALITY = 88
+PREVIEW_PX = 2048
+AUTO_BATCH = 50
 _engines: dict[str, DevelopEngine] = {}
 
 
@@ -94,6 +99,70 @@ def run_render_job(
         "height": jpeg.height,
         "engine_version": rendered.engine_version,
         "warnings": rendered.warnings,
+    }
+    return api.complete(job["id"], worker_id, True, result=result)
+
+
+def _auto_one(api: WorkerApi, engine: LibRawEngine, asset_id: str, path: Path) -> bool:
+    """Analyse, record the "Auto" version and upload its preview; False if edited meanwhile."""
+    raw = path.suffix.lower() in RAW_SUFFIXES
+    recipe = auto_settings(engine.decode(path, PREVIEW_PX), raw=raw)
+    created = api.create_auto_edit(asset_id, recipe.model_dump(mode="json"))
+    if created is None:
+        return False
+    rendered = engine.render(RenderRequest(source=path, settings=recipe, max_px=PREVIEW_PX))
+    jpeg = encode_jpeg(rendered.pixels, PREVIEW_QUALITY)
+    api.put_edit_preview(
+        created["session_id"], jpeg.data, created["render_key"], rendered.engine_version
+    )
+    return True
+
+
+def run_auto_develop_job(
+    api: WorkerApi,
+    settings: WorkerSettings,
+    worker_id: str,
+    job: dict,
+    echo: Callable[[str], None] = lambda _msg: None,
+) -> dict:
+    """Give each unedited photo an analysed starting edit ("Auto" version + preview).
+
+    A photo that fails (unreadable, offline...) is counted and skipped; API errors abort.
+    """
+    asset_ids: list[str] = list(job["params"].get("asset_ids") or [])
+    total = len(asset_ids)
+    roots = {r["id"]: Path(r["path"]) for r in api.list_roots(settings.worker_host)}
+    engine = get_engine("libraw", settings)
+    assert isinstance(engine, LibRawEngine)
+    developed = skipped = errors = 0
+    samples: list[str] = []
+    for start in range(0, total, AUTO_BATCH):
+        if api.progress(job["id"], worker_id, start, total, "Auto developing"):
+            return api.complete(job["id"], worker_id, False, error="Cancelled")
+        for source in api.auto_develop_sources(asset_ids[start : start + AUTO_BATCH]):
+            root = roots.get(source.get("storage_root_id") or "")
+            if source.get("skip") or root is None:
+                skipped += 1
+                continue
+            try:
+                relative = normalise_relative_path(source["relative_path"])
+                path = root / Path(*relative.split("/"))
+                if _auto_one(api, engine, source["asset_id"], path):
+                    developed += 1
+                else:
+                    skipped += 1
+            except httpx.HTTPError:
+                raise
+            except Exception as exc:  # one bad file must not stop the batch
+                errors += 1
+                if len(samples) < 5:
+                    samples.append(f"{source['relative_path']}: {exc}")
+    echo(f"  auto developed {developed}, skipped {skipped}, errors {errors}")
+    result = {
+        "developed": developed,
+        "skipped": skipped,
+        "errors": errors,
+        "error_samples": samples,
     }
     return api.complete(job["id"], worker_id, True, result=result)
 

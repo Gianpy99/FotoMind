@@ -48,6 +48,7 @@ def create_session(
     settings: DevelopSettings | None = None,
     parent: EditSession | None = None,
     created_by: str | None = None,
+    label: str | None = None,
 ) -> EditSession:
     session = EditSession(
         asset_id=asset.id,
@@ -60,7 +61,8 @@ def create_session(
     db.add(session)
     db.flush()
     if settings is not None and not settings.is_original():
-        label = f"Copied from {parent.name}" if parent else describe_change(ORIGINAL, settings)
+        if label is None:
+            label = f"Copied from {parent.name}" if parent else describe_change(ORIGINAL, settings)
         _append(db, session, settings, label)
     return session
 

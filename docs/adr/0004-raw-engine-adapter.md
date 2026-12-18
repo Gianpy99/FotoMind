@@ -47,3 +47,6 @@ version changes too.
   Canon CR2 bodies so switching engine does not shift brightness (percentiles within ~0.03).
 - Edits are rendered only on the PC worker (`render_edit`, `export_edit` jobs). Exports go to
   `FOTOMIND_EXPORT_DIR` and are refused inside a registered storage root (ADR-0007).
+- Auto develop (`auto_develop` job, `imaging.auto`) is engine-independent: it analyses a
+  2048 px LibRaw decode through the real tone pipeline and outputs an ordinary `DevelopSettings`
+  recipe, stored as an `Auto` edit version (originals untouched; photos with edits are skipped).
