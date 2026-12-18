@@ -14,7 +14,10 @@ export interface AlbumsViewProps {
   /** Albums were created, renamed, deleted or their contents changed. */
   onChanged(): void;
   /** Passed through to the album's library grid. */
-  library?: Pick<LibraryViewProps, "query" | "facets" | "onClearSearch" | "onDevelop">;
+  library?: Pick<
+    LibraryViewProps,
+    "query" | "facets" | "onClearSearch" | "onDevelop" | "onFocusPhoto"
+  >;
 }
 
 export function AlbumsView({

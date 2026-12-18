@@ -145,6 +145,11 @@ export function AppShell({ client, surface }: AppShellProps) {
   const searchTimer = useRef<number | undefined>(undefined);
   const lastBrowse = useRef<View>({ kind: "library", type: "all" });
   const lastDeveloped = useRef<string | null>(null);
+  // The photo selected in a library grid: the Develop tab opens it rather than the last one.
+  const focusedPhoto = useRef<string | null>(null);
+  const focusPhoto = useCallback((assetId: string | null) => {
+    focusedPhoto.current = assetId;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -255,6 +260,7 @@ export function AppShell({ client, surface }: AppShellProps) {
         onCatalogChanged={catalogChanged}
         onShowOnMap={showOnMap}
         onDevelop={develop}
+        onFocusPhoto={focusPhoto}
       />
     );
   } else if (view.kind === "develop") {
@@ -286,7 +292,13 @@ export function AppShell({ client, surface }: AppShellProps) {
         albumId={view.albumId}
         onOpen={(albumId) => setView({ kind: "albums", albumId })}
         onChanged={catalogChanged}
-        library={{ query, facets, onClearSearch: clearSearch, onDevelop: develop }}
+        library={{
+          query,
+          facets,
+          onClearSearch: clearSearch,
+          onDevelop: develop,
+          onFocusPhoto: focusPhoto,
+        }}
       />
     );
   } else {
@@ -314,7 +326,7 @@ export function AppShell({ client, surface }: AppShellProps) {
               title={ready ? label : `${label}: coming in a later milestone`}
               onClick={() =>
                 id === "develop"
-                  ? develop(lastDeveloped.current)
+                  ? develop(focusedPhoto.current ?? lastDeveloped.current)
                   : setView(
                       workspace === "develop"
                         ? lastBrowse.current

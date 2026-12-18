@@ -108,6 +108,8 @@ export interface LibraryViewProps {
   onShowOnMap?: AssetInspectorProps["onShowOnMap"];
   /** Open a photo in the Develop workspace. */
   onDevelop?(assetId: string): void;
+  /** The photo being inspected or viewed (null when none), e.g. for the Develop tab. */
+  onFocusPhoto?(assetId: string | null): void;
 }
 
 function storedTileSize(): number {
@@ -169,6 +171,7 @@ export function LibraryView({
   onCatalogChanged,
   onShowOnMap,
   onDevelop,
+  onFocusPhoto,
 }: LibraryViewProps) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -257,6 +260,13 @@ export function LibraryView({
   const prevAsset = openIndex > 0 ? items[openIndex - 1] : undefined;
   const nextAsset = openIndex >= 0 ? items[openIndex + 1] : undefined;
   const selecting = selected.size > 0;
+  const focused = openAsset ?? current;
+  const focusedPhoto = focused?.asset_type === "photo" ? focused.id : null;
+
+  useEffect(() => {
+    onFocusPhoto?.(focusedPhoto);
+  }, [onFocusPhoto, focusedPhoto]);
+  useEffect(() => () => onFocusPhoto?.(null), [onFocusPhoto]);
 
   // Grid keyboard: ←/→ move the inspected item, Esc clears the selection.
   useEffect(() => {

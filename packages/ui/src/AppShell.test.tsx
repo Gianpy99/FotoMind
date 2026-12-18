@@ -814,6 +814,33 @@ describe("AppShell", () => {
     expect(await screen.findByRole("heading", { name: "All media" })).toBeTruthy();
   });
 
+  it("opens the photo selected in the library from the Develop tab", async () => {
+    const listAssets: FotoMindClient["listAssets"] = async () => ({
+      items: [asset(1), asset(3)],
+      total: 2,
+      next_cursor: null,
+    });
+    render(<AppShell client={makeClient({ listAssets })} surface="web" />);
+    fireEvent.click(await screen.findByAltText("IMG_1.jpg"));
+    const details = await screen.findByRole("complementary", { name: "Details" });
+    fireEvent.click(await within(details).findByRole("button", { name: "Develop" }));
+    expect(await screen.findByRole("heading", { name: "IMG_1.jpg" })).toBeTruthy();
+
+    const workspaces = screen.getByRole("navigation", { name: "Workspaces" });
+    fireEvent.click(
+      within(screen.getByRole("main")).getAllByRole("button", { name: "Library" })[0]!,
+    );
+    fireEvent.click(await screen.findByAltText("IMG_3.jpg"));
+    fireEvent.click(within(workspaces).getByRole("button", { name: "Develop" }));
+    expect(await screen.findByRole("heading", { name: "IMG_3.jpg" })).toBeTruthy();
+
+    // Nothing selected: the tab goes back to the last developed photo.
+    fireEvent.click(within(workspaces).getByRole("button", { name: "Library" }));
+    await screen.findByAltText("IMG_1.jpg");
+    fireEvent.click(within(workspaces).getByRole("button", { name: "Develop" }));
+    expect(await screen.findByRole("heading", { name: "IMG_3.jpg" })).toBeTruthy();
+  });
+
   it("uses the classic develop tools: black & white mixer, colour wheels, tone curve and detail", async () => {
     const addEditStep = vi.fn(makeClient().addEditStep);
     render(<AppShell client={makeClient({ addEditStep })} surface="web" />);
