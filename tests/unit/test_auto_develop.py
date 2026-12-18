@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from fotomind.modules.imaging.auto import auto_settings
 from fotomind.workers.api import WorkerApi
 from fotomind.workers.config import WorkerSettings
-from fotomind.workers.developer import run_auto_develop_job
+from fotomind.workers.developer import run_analyse_job, run_auto_develop_job
 from fotomind.workers.scanner import run_scan_job
 
 
@@ -102,3 +102,36 @@ def test_scan_queues_auto_develop_and_worker_creates_auto_version(
         assert (again["job"], again["queued"], again["skipped"]) == (None, 0, 1)
         # A photo edited after queueing is left alone by the worker.
         assert api.create_auto_edit(photo["id"], {}) is None
+
+
+def test_auto_button_analyses_an_edited_photo_and_returns_only_auto_fields(
+    db_app_factory, tmp_path: Path
+) -> None:
+    library = tmp_path / "Photos"
+    library.mkdir()
+    pixels = (np.random.default_rng(3).random((120, 160, 3)) * 90).astype(np.uint8)
+    Image.fromarray(pixels).save(library / "dark.png")
+    settings = WorkerSettings(worker_host="pc", claim_wait_s=0, _env_file=None)
+
+    with TestClient(db_app_factory(auto_develop_on_import=False)) as client:
+        api = WorkerApi(client)
+        root = api.register_root("pc", str(library), "Photos", None)
+        api.queue_scan(root["id"])
+        run_scan_job(api, settings, "pc:1", api.claim("pc", "pc:1"))
+        [photo] = client.get("/api/v1/assets").json()["items"]
+        # Already edited: Auto still works (unlike the batch, which only fills unedited photos).
+        session = client.post(f"/api/v1/assets/{photo['id']}/edit-sessions", json={}).json()
+        client.post(
+            f"/api/v1/edit-sessions/{session['id']}/steps", json={"settings": {"monochrome": True}}
+        )
+
+        url = f"/api/v1/assets/{photo['id']}/develop/auto-settings"
+        queued = client.post(url).json()["job"]
+        assert client.post(url).json()["job"]["id"] == queued["id"]  # not queued twice
+        job = api.claim("pc", "pc:1")
+        assert job["id"] == queued["id"] and job["job_type"] == "analyse_edit"
+        done = run_analyse_job(api, settings, "pc:1", job)
+        assert done["status"] == "succeeded", done
+        auto = done["result"]["settings"]
+        assert auto["exposure"] > 0  # the scene is dark
+        assert "monochrome" not in auto and "crop" not in auto

@@ -140,6 +140,10 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
   filters, colour wheels for grading (angle = hue, distance = strength) and a targeted
   adjustment tool: drag up/down on the photo to change the bands of the colour under the
   pointer (sampled from the original preview, mapped back through crop/straighten/flip/rotate).
+- ✅ 6.14 "Auto" button in the Develop panel: the PC analyses the photo (`analyse_edit` job, claimed
+  ahead of batch work) and the result (white balance, exposure, tone, vibrance, detail) is applied
+  to the current version as one undoable "Auto" step, keeping crop, curves, B&W and effects.
+  Works on photos that already have edits; the white-balance radio is now labelled "Auto WB".
 - ✅ 6.9 Lens profiles in the LibRaw engine: lensfunpy (Lensfun 0.3.4 database) matched from the
   EXIF body/lens/focal/aperture; vignetting on linear light, then distortion + colour fringing
   with auto-scale (no empty corners). Verified on the 6.1 files: Sony FE 24-70 F4 on A7 II

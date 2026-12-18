@@ -15,6 +15,7 @@ import {
   SplitSquareHorizontal,
   Trash2,
   Undo2,
+  Wand2,
 } from "lucide-react";
 import type {
   AssetDetail,
@@ -633,6 +634,41 @@ function DevelopEditor({
     [adopt, refreshPreview],
   );
 
+  const [analysing, setAnalysing] = useState(false);
+  const autoDevelop = useCallback(async () => {
+    window.clearTimeout(commitTimer.current);
+    setAnalysing(true);
+    setError(null);
+    const alive = () => mounted.current;
+    try {
+      const { job } = await client.autoSettings(assetId);
+      const done = await waitForJob(client, job, alive);
+      if (!done || !alive()) return;
+      if (done.status !== "succeeded") {
+        setError(
+          done.status === "failed"
+            ? `Auto failed: ${done.error ?? "unknown error"}`
+            : "Auto is waiting for the PC worker? (is fotomind-worker run active?)",
+        );
+        return;
+      }
+      const auto = (done.result as { settings?: Partial<DevelopSettings> }).settings ?? {};
+      const next = { ...draftRef.current, ...auto };
+      draftRef.current = next;
+      editCounter.current += 1;
+      setDraft(next);
+      const s = await ensureSession();
+      const updated = await client.addEditStep(s.id, next, "Auto");
+      if (!alive()) return;
+      adopt(updated);
+      void refreshPreview(updated);
+    } catch (err) {
+      if (alive()) setError(errorMessage(err));
+    } finally {
+      if (alive()) setAnalysing(false);
+    }
+  }, [client, assetId, adopt, ensureSession, refreshPreview]);
+
   const undo = useCallback(() => historyAction(client.undoEdit), [client, historyAction]);
   const redo = useCallback(() => historyAction(client.redoEdit), [client, historyAction]);
 
@@ -1016,6 +1052,16 @@ function DevelopEditor({
             {session?.preview_engine_version && (
               <p className="fm-small fm-muted">{session.preview_engine_version}</p>
             )}
+            <button
+              type="button"
+              className="fm-btn fm-btn-primary"
+              disabled={analysing}
+              title="Analyse this photo and set white balance, exposure, tone, vibrance and detail (keeps crop, curves, B&W and effects; undoable)"
+              onClick={() => void autoDevelop()}
+            >
+              <Wand2 aria-hidden="true" />
+              {analysing ? "Analysing on the PC?" : "Auto"}
+            </button>
           </section>
 
           <Section {...sectionProps("White balance")}>
@@ -1028,7 +1074,7 @@ function DevelopEditor({
                     checked={draft.white_balance === mode}
                     onChange={() => change({ white_balance: mode })}
                   />
-                  {mode === "as_shot" ? "As shot" : "Auto"}
+                  {mode === "as_shot" ? "As shot" : "Auto WB"}
                 </label>
               ))}
             </div>

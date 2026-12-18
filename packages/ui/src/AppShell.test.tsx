@@ -276,6 +276,7 @@ function makeClient(overrides: Partial<FotoMindClient> = {}): FotoMindClient {
       queued: assetIds.length - 1,
       skipped: 1,
     }),
+    autoSettings: async () => ({ job: { ...queuedJob, job_type: "analyse_edit" } }),
     listExports: async () => [],
     url: (path) => path,
     ...overrides,
@@ -812,6 +813,40 @@ describe("AppShell", () => {
     ).toBe("page");
     fireEvent.click(within(workspaces).getByRole("button", { name: "Library" }));
     expect(await screen.findByRole("heading", { name: "All media" })).toBeTruthy();
+  });
+
+  it("applies Auto to the current edit as one undoable step", async () => {
+    const addEditStep = vi.fn(makeClient().addEditStep);
+    const getJob: FotoMindClient["getJob"] = async (id) => ({
+      ...queuedJob,
+      id,
+      job_type: "analyse_edit",
+      status: "succeeded",
+      result: { settings: { exposure: 0.8, vibrance: 12, white_balance: "as_shot" } },
+    });
+    render(<AppShell client={makeClient({ addEditStep, getJob })} surface="web" />);
+    fireEvent.click(await screen.findByAltText("IMG_1.jpg"));
+    const details = await screen.findByRole("complementary", { name: "Details" });
+    fireEvent.click(await within(details).findByRole("button", { name: "Develop" }));
+    expect(await screen.findByRole("heading", { name: "IMG_1.jpg" })).toBeTruthy();
+
+    const bw = screen.getByRole("region", { name: "Black & white" });
+    fireEvent.click(within(bw).getByRole("button", { name: /Black & white/ }));
+    fireEvent.click(within(bw).getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+
+    await waitFor(() =>
+      expect(addEditStep).toHaveBeenCalledWith(
+        "s1",
+        expect.objectContaining({ exposure: 0.8, vibrance: 12, monochrome: true }),
+        "Auto",
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("spinbutton", { name: "Exposure value" }) as HTMLInputElement).value,
+      ).toBe("0.8"),
+    );
   });
 
   it("opens the photo selected in the library from the Develop tab", async () => {

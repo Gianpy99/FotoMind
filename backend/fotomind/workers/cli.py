@@ -15,7 +15,12 @@ from fotomind.workers.api import WorkerApi
 from fotomind.workers.captioner import run_caption_job
 from fotomind.workers.client import api_client
 from fotomind.workers.config import WorkerSettings, get_worker_settings
-from fotomind.workers.developer import run_auto_develop_job, run_export_job, run_render_job
+from fotomind.workers.developer import (
+    run_analyse_job,
+    run_auto_develop_job,
+    run_export_job,
+    run_render_job,
+)
 from fotomind.workers.embedder import run_embed_job
 from fotomind.workers.scanner import run_scan_job, volume_id_for
 
@@ -109,6 +114,7 @@ JOB_RUNNERS = {
     "caption_library": run_caption_job,
     "render_edit": run_render_job,
     "auto_develop": run_auto_develop_job,
+    "analyse_edit": run_analyse_job,
     "export_edit": run_export_job,
 }
 

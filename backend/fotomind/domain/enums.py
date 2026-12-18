@@ -69,3 +69,5 @@ class JobType(StrEnum):
     EXPORT_EDIT = "export_edit"
     # Per-photo automatic starting edit (an "Auto" version + preview) for a list of assets.
     AUTO_DEVELOP = "auto_develop"
+    # Interactive "Auto" in the Develop panel: analyse one photo, return its auto settings.
+    ANALYSE_EDIT = "analyse_edit"

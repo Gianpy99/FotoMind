@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 
 from fotomind.modules.editing.settings import parse_settings
-from fotomind.modules.imaging.auto import auto_settings, read_iso
+from fotomind.modules.imaging.auto import AUTO_FIELDS, auto_settings, read_iso
 from fotomind.modules.imaging.encode import Encoded, encode, encode_jpeg, encode_thumbnail
 from fotomind.modules.imaging.engine import (
     DevelopEngine,
@@ -116,6 +116,33 @@ def run_render_job(
         "engine_version": rendered.engine_version,
         "warnings": rendered.warnings,
     }
+    return api.complete(job["id"], worker_id, True, result=result)
+
+
+def run_analyse_job(
+    api: WorkerApi,
+    settings: WorkerSettings,
+    worker_id: str,
+    job: dict,
+    echo: Callable[[str], None] = lambda _msg: None,
+) -> dict:
+    """Work out the "Auto" settings of one photo and return them in the job result."""
+    try:
+        source = _source_path(api, settings, job)
+        _check(api, job, worker_id, "Analysing")
+        engine = get_engine("libraw", settings)
+        assert isinstance(engine, LibRawEngine)
+        raw = source.suffix.lower() in RAW_SUFFIXES
+        recipe = auto_settings(
+            engine.decode(source, PREVIEW_PX), raw=raw, iso=read_iso(source) if raw else None
+        )
+    except JobCancelledError:
+        return api.complete(job["id"], worker_id, False, error="Cancelled")
+    except (FileNotFoundError, EngineUnavailableError, ValueError) as exc:
+        return api.complete(job["id"], worker_id, False, error=str(exc))
+    values = recipe.model_dump(mode="json")
+    echo(f"  auto settings for {source.name}")
+    result = {"settings": {k: values[k] for k in AUTO_FIELDS}}
     return api.complete(job["id"], worker_id, True, result=result)
 
 

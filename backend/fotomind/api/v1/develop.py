@@ -104,6 +104,11 @@ class PreviewRequest(BaseModel):
     max_px: int = Field(default=PREVIEW_PX, ge=256, le=4096)
 
 
+class AutoSettingsQueued(BaseModel):
+    # When it succeeds, ``job.result.settings`` holds the auto values to apply.
+    job: JobOut
+
+
 class PreviewQueued(BaseModel):
     session: EditSessionOut
     # None when the stored preview already matches the current settings.
@@ -277,6 +282,19 @@ def auto_develop(body: AutoDevelopRequest, db: DbDep, user: UserDep) -> AutoDeve
     job = job_service.queue_auto_develop(db, todo, user.username)
     db.commit()
     return AutoDevelopQueued(job=JobOut.model_validate(job), queued=len(todo), skipped=skipped)
+
+
+@router.post("/assets/{asset_id}/develop/auto-settings", response_model=AutoSettingsQueued)
+def auto_settings_for(asset_id: uuid.UUID, db: DbDep, user: UserDep) -> AutoSettingsQueued:
+    """Analyse one photo on the worker ("Auto" button); the UI applies the result as a step."""
+    asset = _asset_or_404(db, asset_id)
+    if asset.asset_type != AssetType.PHOTO:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only photos can be developed")
+    file, root = develop_source(db, asset)
+    params = {"asset_id": str(asset.id), "relative_path": file.relative_path}
+    job = job_service.queue_analyse(db, root, params, user.username)
+    db.commit()
+    return AutoSettingsQueued(job=JobOut.model_validate(job))
 
 
 @router.get("/develop/engines", response_model=list[EngineOut])

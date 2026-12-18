@@ -290,6 +290,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/develop/auto-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auto Settings For
+         * @description Analyse one photo on the worker ("Auto" button); the UI applies the result as a step.
+         */
+        post: operations["auto_settings_for_api_v1_assets__asset_id__develop_auto_settings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/develop/engines": {
         parameters: {
             query?: never;
@@ -1336,6 +1356,10 @@ export interface components {
             session_id: string;
             /** Render Key */
             render_key: string;
+        };
+        /** AutoSettingsQueued */
+        AutoSettingsQueued: {
+            job: components["schemas"]["JobOut"];
         };
         /** AutoSource */
         AutoSource: {
@@ -3232,6 +3256,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutoDevelopQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auto_settings_for_api_v1_assets__asset_id__develop_auto_settings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoSettingsQueued"];
                 };
             };
             /** @description Validation Error */

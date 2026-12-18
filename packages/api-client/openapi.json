@@ -939,6 +939,50 @@
         }
       }
     },
+    "/api/v1/assets/{asset_id}/develop/auto-settings": {
+      "post": {
+        "tags": [
+          "develop"
+        ],
+        "summary": "Auto Settings For",
+        "description": "Analyse one photo on the worker (\"Auto\" button); the UI applies the result as a step.",
+        "operationId": "auto_settings_for_api_v1_assets__asset_id__develop_auto_settings_post",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoSettingsQueued"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/develop/engines": {
       "get": {
         "tags": [
@@ -4452,6 +4496,18 @@
           "render_key"
         ],
         "title": "AutoEditCreated"
+      },
+      "AutoSettingsQueued": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job"
+        ],
+        "title": "AutoSettingsQueued"
       },
       "AutoSource": {
         "properties": {

@@ -148,6 +148,24 @@ def queue_render(
     return job
 
 
+def queue_analyse(
+    session: Session, root: StorageRoot, params: dict[str, Any], requested_by: str | None
+) -> Job:
+    """Queue an "Auto" analysis of one photo; reuses one already waiting for the same asset."""
+    for job in session.scalars(
+        select(Job).where(
+            Job.job_type == JobType.ANALYSE_EDIT,
+            Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]),
+        )
+    ):
+        if job.params.get("asset_id") == params["asset_id"]:
+            return job
+    job = _job(JobType.ANALYSE_EDIT, root.host, root.id, params, requested_by)
+    session.add(job)
+    session.flush()
+    return job
+
+
 def queue_export(
     session: Session, root: StorageRoot, params: dict[str, Any], requested_by: str | None
 ) -> Job:
@@ -201,7 +219,7 @@ def claim_next(
     rebooted PC resumes its work (scans and embedding jobs are idempotent). Develop previews
     jump the queue because someone is waiting for them.
     """
-    interactive = case((Job.job_type == JobType.RENDER_EDIT, 0), else_=1)
+    interactive = case((Job.job_type.in_([JobType.RENDER_EDIT, JobType.ANALYSE_EDIT]), 0), else_=1)
     query = (
         select(Job)
         .where(

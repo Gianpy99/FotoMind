@@ -107,6 +107,28 @@ def _solve_exposure(sample: np.ndarray, base: DevelopSettings, raw: bool) -> flo
     return (lo + hi) / 2
 
 
+# What "Auto" decides; applying it to an edit replaces these and keeps everything else
+# (crop, curves, black & white, effects...).
+AUTO_FIELDS = (
+    "white_balance",
+    "temperature",
+    "tint",
+    "exposure",
+    "contrast",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks",
+    "saturation",
+    "vibrance",
+    "sharpen_amount",
+    "sharpen_radius",
+    "sharpen_masking",
+    "noise_reduction",
+    "color_noise_reduction",
+)
+
+
 def auto_settings(linear: np.ndarray, *, raw: bool, iso: float | None = None) -> DevelopSettings:
     """Starting recipe for one photo from its scene-linear pixels (any size)."""
     sample = _sample(linear)
