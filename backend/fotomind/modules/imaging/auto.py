@@ -3,10 +3,13 @@
 Works on a small scene-linear copy of the original (as-shot white balance) and measures the
 output of the real tone pipeline, so the result is what the engine will actually render.
 Corrections are deliberately partial: a sunset should stay warm and a night shot dark, only
-less so. Already-rendered files (phone JPEGs) get half-strength corrections.
+less so. Already-rendered files (phone JPEGs) get half-strength corrections. Colour is lifted
+with vibrance (muted colours first, skin spared); RAW files also get capture sharpening and
+noise reduction scaled by ISO (EPIC 6.12), which phone JPEGs already have baked in.
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -19,6 +22,36 @@ EXPOSURE_STRENGTH = 0.7
 WB_STRENGTH = 0.6
 MAX_WB_SHIFT = 25.0
 TARGET_SPREAD = 0.78
+RAW_SHARPEN = {"sharpen_amount": 25.0, "sharpen_radius": 1.0, "sharpen_masking": 15.0}
+RAW_COLOR_NR = 25.0
+# (ISO, luminance noise reduction): interpolated, flat beyond the ends.
+ISO_NOISE_REDUCTION = ((800, 0.0), (1600, 10.0), (3200, 20.0), (6400, 35.0), (12800, 50.0))
+
+
+def noise_reduction_for_iso(iso: float | None) -> float:
+    if not iso:
+        return 0.0
+    xs = [math.log2(i) for i, _ in ISO_NOISE_REDUCTION]
+    ys = [v for _, v in ISO_NOISE_REDUCTION]
+    return float(round(np.interp(math.log2(iso), xs, ys)))
+
+
+def read_iso(path: Path) -> float | None:
+    """ISO from EXIF (exifread, worker only); None when absent or unreadable."""
+    import exifread
+
+    try:
+        with path.open("rb") as fh:
+            tags = exifread.process_file(fh, details=False)
+    except Exception:  # exifread raises assorted errors on unknown containers
+        return None
+    tag = tags.get("EXIF ISOSpeedRatings") or tags.get("EXIF PhotographicSensitivity")
+    values = getattr(tag, "values", None)
+    try:
+        iso = float(values[0] if isinstance(values, list | tuple) else values)  # type: ignore[arg-type]
+    except (TypeError, ValueError, IndexError):
+        return None
+    return iso if iso > 0 else None
 
 
 def _sample(linear: np.ndarray) -> np.ndarray:
@@ -74,7 +107,7 @@ def _solve_exposure(sample: np.ndarray, base: DevelopSettings, raw: bool) -> flo
     return (lo + hi) / 2
 
 
-def auto_settings(linear: np.ndarray, *, raw: bool) -> DevelopSettings:
+def auto_settings(linear: np.ndarray, *, raw: bool, iso: float | None = None) -> DevelopSettings:
     """Starting recipe for one photo from its scene-linear pixels (any size)."""
     sample = _sample(linear)
     strength = 1.0 if raw else 0.5
@@ -102,10 +135,13 @@ def auto_settings(linear: np.ndarray, *, raw: bool) -> DevelopSettings:
     lo, hi = np.percentile(_luma(p), [5, 95])
     contrast = max(-15.0, min(25.0, 100 * (TARGET_SPREAD - float(hi - lo))))
     chroma = float(np.mean(p.max(axis=-1) - p.min(axis=-1)))
-    saturation = max(0.0, min(20.0, 150 * (0.15 - chroma)))
-    return settings.model_copy(
-        update={
-            "contrast": float(round(contrast * strength)),
-            "saturation": float(round(saturation * strength)),
-        }
-    )
+    vibrance = max(0.0, min(30.0, 220 * (0.15 - chroma)))
+    update: dict[str, float] = {
+        "contrast": float(round(contrast * strength)),
+        "vibrance": float(round(vibrance * strength)),
+    }
+    if raw:
+        update |= RAW_SHARPEN
+        update["noise_reduction"] = noise_reduction_for_iso(iso)
+        update["color_noise_reduction"] = RAW_COLOR_NR
+    return settings.model_copy(update=update)

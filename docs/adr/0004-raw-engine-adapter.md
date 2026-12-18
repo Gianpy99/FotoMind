@@ -54,3 +54,10 @@ version changes too.
 - Auto develop (`auto_develop` job, `imaging.auto`) is engine-independent: it analyses a
   2048 px LibRaw decode through the real tone pipeline and outputs an ordinary `DevelopSettings`
   recipe, stored as an `Auto` edit version (originals untouched; photos with edits are skipped).
+- Finishing tools (EPIC 6.12, `imaging.finishing.finish`) run after each engine's base render,
+  on sRGB-encoded pixels at output size, so whites/blacks, presence, tone curve, HSL, black &
+  white, colour grading, noise reduction, sharpening, vignette and grain mean the same on LibRaw
+  and RawTherapee (no `.pp3` mapping). Presence radii scale with the image (preview ≈ export);
+  sharpening, NR and grain work in output pixels. `DevelopSettings.canonical()` omits these
+  fields while at their defaults, so existing recipes keep their render keys and no pipeline
+  version bump was needed. Grain uses a fixed seed: same recipe, same pixels.

@@ -126,6 +126,14 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
   current edit (latest version with a preview; the worker uploads a 512 px tile) with an
   "Edited" badge; the viewer shows it too, with a toggle (or `\`) for the original. The bulk
   Auto develop notice follows the job and reports the result.
+- ✅ 6.12 Classic develop tools (no AI), shared by both engines (`imaging.finishing`, applied on
+  the rendered image after crop/resize): whites/blacks, vibrance, clarity/texture/dehaze (dark
+  channel prior), point tone curve (RGB + per channel, monotone cubic), HSL colour mixer (8
+  bands), black & white with a per-band mix and filter presets, colour grading (shadows /
+  midtones / highlights + balance), wavelet ("à trous") luminance + colour noise reduction,
+  masked sharpening, post-crop vignette and deterministic film grain. Plain NumPy (no SciPy).
+  Recipes that do not use them keep their render keys. Auto develop now uses vibrance and, for
+  RAW, light capture sharpening, colour NR and luminance NR scaled by EXIF ISO.
 - ✅ 6.9 Lens profiles in the LibRaw engine: lensfunpy (Lensfun 0.3.4 database) matched from the
   EXIF body/lens/focal/aperture; vignetting on linear light, then distortion + colour fringing
   with auto-scale (no empty corners). Verified on the 6.1 files: Sony FE 24-70 F4 on A7 II

@@ -2245,6 +2245,98 @@ input[type="radio"] {
   gap: var(--space-1);
 }
 
+.fm-dev-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fm-dev-fold svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  transition: transform 120ms ease;
+}
+
+.fm-dev-fold svg.fm-dev-fold-open {
+  transform: rotate(90deg);
+}
+
+.fm-dev-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.fm-dev-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.fm-dev-grade {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.fm-curve {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fm-curve-graph {
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 1;
+  justify-self: center;
+  background: var(--color-surface-sunken, rgba(127, 127, 127, 0.08));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 4px);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.fm-curve-grid line,
+.fm-curve-diagonal {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.fm-curve-diagonal {
+  stroke-dasharray: 4 4;
+}
+
+.fm-curve-line {
+  fill: none;
+  stroke-width: 2;
+}
+
+.fm-curve-point {
+  fill: var(--color-surface, #fff);
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+  cursor: grab;
+}
+
+.fm-curve-point-active,
+.fm-curve-point:focus-visible {
+  fill: var(--color-accent);
+  outline: none;
+}
+
+.fm-wrap {
+  flex-wrap: wrap;
+}
+
 .fm-btn-sm {
   height: 24px;
   padding: 0 var(--space-2);

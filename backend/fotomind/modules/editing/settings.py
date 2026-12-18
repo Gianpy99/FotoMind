@@ -7,6 +7,7 @@ engines disagree on absolute scales. When the meaning of a stored field changes,
 """
 
 import hashlib
+import itertools
 import json
 from typing import Annotated, Any, Literal
 
@@ -15,8 +16,90 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 SCHEMA_VERSION = 1
 
 Slider = Annotated[float, Field(ge=-100, le=100)]
+Amount = Annotated[float, Field(ge=0, le=100)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 MIN_CROP = 0.02
+MAX_CURVE_POINTS = 16
+# Colour bands of the HSL and black & white mixers (hue centres in degrees, Lightroom-like).
+BANDS: dict[str, float] = {
+    "red": 0.0,
+    "orange": 30.0,
+    "yellow": 60.0,
+    "green": 120.0,
+    "aqua": 180.0,
+    "blue": 225.0,
+    "purple": 270.0,
+    "magenta": 315.0,
+}
+
+
+class _Part(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    def is_neutral(self) -> bool:
+        return self == type(self)()
+
+
+class Bands(_Part):
+    """One -100..100 slider per colour band."""
+
+    red: Slider = 0.0
+    orange: Slider = 0.0
+    yellow: Slider = 0.0
+    green: Slider = 0.0
+    aqua: Slider = 0.0
+    blue: Slider = 0.0
+    purple: Slider = 0.0
+    magenta: Slider = 0.0
+
+    def values(self) -> list[float]:
+        return [getattr(self, name) for name in BANDS]
+
+
+class Hsl(_Part):
+    """Per-band hue shift (+100 = towards the next band), saturation and luminance."""
+
+    hue: Bands = Bands()
+    saturation: Bands = Bands()
+    luminance: Bands = Bands()
+
+
+CurvePoint = tuple[Fraction, Fraction]
+
+
+class ToneCurve(_Part):
+    """Point curves (input, output) on the master RGB and per channel; empty = straight."""
+
+    rgb: tuple[CurvePoint, ...] = ()
+    red: tuple[CurvePoint, ...] = ()
+    green: tuple[CurvePoint, ...] = ()
+    blue: tuple[CurvePoint, ...] = ()
+
+    @field_validator("rgb", "red", "green", "blue")
+    @classmethod
+    def _points(cls, value: tuple[CurvePoint, ...]) -> tuple[CurvePoint, ...]:
+        points = tuple(sorted(value))
+        if len(points) > MAX_CURVE_POINTS:
+            raise ValueError(f"a curve has at most {MAX_CURVE_POINTS} points")
+        if any(b[0] - a[0] < 0.01 for a, b in itertools.pairwise(points)):
+            raise ValueError("curve points must be at least 0.01 apart")
+        # Just the end points of a straight line is the same as no curve.
+        return () if points in ((), ((0.0, 0.0), (1.0, 1.0))) else points
+
+
+class GradeZone(_Part):
+    hue: float = Field(default=0.0, ge=0, le=360)
+    saturation: Amount = 0.0
+
+
+class ColorGrading(_Part):
+    """Split toning: a tint for shadows, midtones and highlights."""
+
+    shadows: GradeZone = GradeZone()
+    midtones: GradeZone = GradeZone()
+    highlights: GradeZone = GradeZone()
+    # Moves the shadow/highlight split: + favours the highlight tint.
+    balance: Slider = 0.0
 
 
 class Crop(BaseModel):
@@ -66,20 +149,86 @@ class DevelopSettings(BaseModel):
     # Lens-profile correction (distortion/vignetting) where the engine supports it.
     lens_correction: bool = False
 
+    # Finishing tools (EPIC 6.12), applied on the rendered image by every engine.
+    whites: Slider = 0.0
+    blacks: Slider = 0.0
+    vibrance: Slider = 0.0
+    # Local contrast: clarity (mid-tones, large scale), texture (fine detail), dehaze.
+    clarity: Slider = 0.0
+    texture: Slider = 0.0
+    dehaze: Slider = 0.0
+    # Wavelet sharpening; radius in output pixels, masking protects smooth areas.
+    sharpen_amount: Amount = 0.0
+    sharpen_radius: float = Field(default=1.0, ge=0.5, le=3.0)
+    sharpen_masking: Amount = 0.0
+    # Wavelet luminance and colour noise reduction.
+    noise_reduction: Amount = 0.0
+    color_noise_reduction: Amount = 0.0
+    hsl: Hsl | None = None
+    tone_curve: ToneCurve | None = None
+    # Black & white with a per-band mix (+ lightens that colour in grey).
+    monochrome: bool = False
+    bw_mix: Bands | None = None
+    color_grading: ColorGrading | None = None
+    # Post-crop vignette (- darkens the corners) and film grain.
+    vignette: Slider = 0.0
+    vignette_midpoint: Amount = 50.0
+    grain: Amount = 0.0
+    grain_size: Amount = 25.0
+
     @field_validator("crop")
     @classmethod
     def _full_crop_is_none(cls, value: Crop | None) -> Crop | None:
         return None if value is not None and value.is_full() else value
 
+    @field_validator("hsl", "tone_curve", "bw_mix", "color_grading")
+    @classmethod
+    def _neutral_is_none(cls, value: _Part | None) -> _Part | None:
+        return None if value is not None and value.is_neutral() else value
+
+    def has_finishing(self) -> bool:
+        return any(getattr(self, f) != _DEFAULTS[f] for f in FINISHING_FIELDS)
+
     def is_original(self) -> bool:
         return self == ORIGINAL
 
     def canonical(self) -> dict[str, Any]:
-        """Stable JSON form: rounded floats so equal-looking recipes hash identically."""
+        """Stable JSON form: rounded floats so equal-looking recipes hash identically.
+
+        Finishing fields at their defaults are left out, so recipes saved before they existed
+        keep their render keys (and previews)."""
         data = self.model_dump(mode="json")
+        for field in FINISHING_FIELDS:
+            if getattr(self, field) == _DEFAULTS[field]:
+                del data[field]
         return _round_floats(data)
 
 
+FINISHING_FIELDS: tuple[str, ...] = (
+    "whites",
+    "blacks",
+    "vibrance",
+    "clarity",
+    "texture",
+    "dehaze",
+    "sharpen_amount",
+    "sharpen_radius",
+    "sharpen_masking",
+    "noise_reduction",
+    "color_noise_reduction",
+    "hsl",
+    "tone_curve",
+    "monochrome",
+    "bw_mix",
+    "color_grading",
+    "vignette",
+    "vignette_midpoint",
+    "grain",
+    "grain_size",
+)
+_DEFAULTS: dict[str, Any] = {
+    name: field.default for name, field in DevelopSettings.model_fields.items()
+}
 ORIGINAL = DevelopSettings()
 
 
@@ -127,7 +276,40 @@ _LABELS: dict[str, str] = {
     "straighten": "Straighten",
     "crop": "Crop",
     "lens_correction": "Lens correction",
+    "whites": "Whites",
+    "blacks": "Blacks",
+    "vibrance": "Vibrance",
+    "clarity": "Clarity",
+    "texture": "Texture",
+    "dehaze": "Dehaze",
+    "sharpen_amount": "Sharpening",
+    "sharpen_radius": "Sharpen radius",
+    "sharpen_masking": "Sharpen masking",
+    "noise_reduction": "Noise reduction",
+    "color_noise_reduction": "Colour noise reduction",
+    "hsl": "HSL",
+    "tone_curve": "Tone curve",
+    "monochrome": "Black & white",
+    "bw_mix": "B&W mix",
+    "color_grading": "Colour grading",
+    "vignette": "Vignette",
+    "vignette_midpoint": "Vignette midpoint",
+    "grain": "Grain",
+    "grain_size": "Grain size",
 }
+
+
+_UNSIGNED = frozenset(
+    {
+        "sharpen_amount",
+        "sharpen_masking",
+        "noise_reduction",
+        "color_noise_reduction",
+        "vignette_midpoint",
+        "grain",
+        "grain_size",
+    }
+)
 
 
 def _format_value(field: str, value: Any) -> str:
@@ -137,8 +319,10 @@ def _format_value(field: str, value: Any) -> str:
         return f"{value:g}°"
     if isinstance(value, bool):
         return "on" if value else "off"
+    if field in ("sharpen_radius",):
+        return f"{value:g} px"
     if isinstance(value, float):
-        return f"{value:+g}"
+        return f"{value:+g}" if field not in _UNSIGNED else f"{value:g}"
     if field == "white_balance":
         return "auto" if value == "auto" else "as shot"
     return ""

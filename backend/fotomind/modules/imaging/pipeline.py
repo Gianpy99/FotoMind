@@ -1,7 +1,8 @@
 """FotoMind's reference development pipeline (pure NumPy, deterministic).
 
 Input is scene-linear RGB (sRGB primaries, float32, >= 0) from a decoder; output is
-sRGB-encoded 0..1. Order: geometry -> resize -> white balance -> exposure -> tone -> colour.
+sRGB-encoded 0..1. Order: geometry -> resize -> white balance -> exposure -> tone -> colour
+-> finishing tools (``finishing.finish``; a no-op unless the recipe uses them).
 With the default recipe an 8-bit source round-trips unchanged (within rounding). Scene-referred
 sources (RAW) additionally get a fixed base look, like a camera's picture style.
 
@@ -165,4 +166,6 @@ def develop(
 ) -> np.ndarray:
     img = apply_geometry(linear, settings)
     img = resize_long_edge(img, max_px)
-    return apply_tone(img, settings, scene_referred=scene_referred)
+    from fotomind.modules.imaging.finishing import finish
+
+    return finish(apply_tone(img, settings, scene_referred=scene_referred), settings)

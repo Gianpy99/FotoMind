@@ -39,7 +39,7 @@ def test_settings_validation_and_normalisation() -> None:
     with pytest.raises(ValidationError):
         DevelopSettings(exposure=6)
     with pytest.raises(ValidationError):
-        DevelopSettings.model_validate({"clarity": 10})  # unknown fields are rejected
+        DevelopSettings.model_validate({"sparkle": 10})  # unknown fields are rejected
     with pytest.raises(ValidationError):
         Crop(left=0.5, right=0.505)
     assert DevelopSettings(crop=Crop()).crop is None  # a full-frame crop is no crop

@@ -29,6 +29,7 @@ from fotomind.modules.imaging.engine import (
     RenderRequest,
     UnsupportedSourceError,
 )
+from fotomind.modules.imaging.finishing import finish
 from fotomind.modules.imaging.libraw import IMAGE_SUFFIXES, RAW_SUFFIXES, _detail_needed, _to_float
 from fotomind.modules.imaging.pipeline import (
     _temperature_tint_gains,
@@ -202,6 +203,7 @@ class RawTherapeeEngine:
             )
             pixels = np.clip(linear_to_srgb(linear), 0, 1)
         pixels = resize_long_edge(_crop(pixels, settings), request.max_px)
+        pixels = finish(pixels, settings)
         return Rendered(
             pixels=pixels.astype(np.float32),
             engine_id=self.engine_id,

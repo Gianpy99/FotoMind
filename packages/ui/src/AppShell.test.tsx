@@ -814,6 +814,51 @@ describe("AppShell", () => {
     expect(await screen.findByRole("heading", { name: "All media" })).toBeTruthy();
   });
 
+  it("uses the classic develop tools: black & white filter, tone curve and detail", async () => {
+    const addEditStep = vi.fn(makeClient().addEditStep);
+    render(<AppShell client={makeClient({ addEditStep })} surface="web" />);
+    fireEvent.click(await screen.findByAltText("IMG_1.jpg"));
+    const details = await screen.findByRole("complementary", { name: "Details" });
+    fireEvent.click(await within(details).findByRole("button", { name: "Develop" }));
+    expect(await screen.findByRole("heading", { name: "IMG_1.jpg" })).toBeTruthy();
+
+    const bw = screen.getByRole("region", { name: "Black & white" });
+    fireEvent.click(within(bw).getByRole("button", { name: /Black & white/ }));
+    fireEvent.click(within(bw).getByRole("checkbox"));
+    fireEvent.change(within(bw).getByRole("combobox", { name: "Black and white filter" }), {
+      target: { value: "Red filter" },
+    });
+    expect(
+      (within(bw).getByRole("spinbutton", { name: "Red value" }) as HTMLInputElement).value,
+    ).toBe("40");
+
+    const curve = screen.getByRole("region", { name: "Tone curve" });
+    fireEvent.click(within(curve).getByRole("button", { name: /Tone curve/ }));
+    fireEvent.click(within(curve).getByRole("button", { name: "Medium contrast" }));
+    fireEvent.keyDown(within(curve).getByRole("slider", { name: "Curve point 2" }), {
+      key: "ArrowDown",
+    });
+
+    const detail = screen.getByRole("region", { name: "Detail" });
+    fireEvent.click(within(detail).getByRole("button", { name: /Detail/ }));
+    fireEvent.change(within(detail).getByRole("spinbutton", { name: "Sharpening value" }), {
+      target: { value: "40" },
+    });
+
+    await waitFor(() => expect(addEditStep).toHaveBeenCalled());
+    const settings: DevelopSettings = addEditStep.mock.calls.at(-1)![1];
+    expect(settings.monochrome).toBe(true);
+    expect(settings.bw_mix).toMatchObject({ red: 40, blue: -50 });
+    expect(settings.tone_curve?.rgb).toEqual([
+      [0, 0],
+      [0.25, 0.2],
+      [0.75, 0.79],
+      [1, 1],
+    ]);
+    expect(settings.sharpen_amount).toBe(40);
+    expect(settings.sharpen_radius).toBe(1);
+  });
+
   it("edits a root's exclusion rules", async () => {
     const updateRoot = vi.fn(makeClient().updateRoot);
     render(<AppShell client={makeClient({ updateRoot })} surface="web" />);

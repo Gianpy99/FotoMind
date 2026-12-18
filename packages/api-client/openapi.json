@@ -4542,6 +4542,70 @@
         "title": "BackupState",
         "description": "STO-007: success is never inferred from file existence alone."
       },
+      "Bands": {
+        "properties": {
+          "red": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Red",
+            "default": 0.0
+          },
+          "orange": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Orange",
+            "default": 0.0
+          },
+          "yellow": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Yellow",
+            "default": 0.0
+          },
+          "green": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Green",
+            "default": 0.0
+          },
+          "aqua": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Aqua",
+            "default": 0.0
+          },
+          "blue": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Blue",
+            "default": 0.0
+          },
+          "purple": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Purple",
+            "default": 0.0
+          },
+          "magenta": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Magenta",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Bands",
+        "description": "One -100..100 slider per colour band."
+      },
       "BulkAssetUpdate": {
         "properties": {
           "asset_ids": {
@@ -4698,6 +4762,42 @@
           "worker_id"
         ],
         "title": "ClaimRequest"
+      },
+      "ColorGrading": {
+        "properties": {
+          "shadows": {
+            "$ref": "#/components/schemas/GradeZone",
+            "default": {
+              "hue": 0.0,
+              "saturation": 0.0
+            }
+          },
+          "midtones": {
+            "$ref": "#/components/schemas/GradeZone",
+            "default": {
+              "hue": 0.0,
+              "saturation": 0.0
+            }
+          },
+          "highlights": {
+            "$ref": "#/components/schemas/GradeZone",
+            "default": {
+              "hue": 0.0,
+              "saturation": 0.0
+            }
+          },
+          "balance": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Balance",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ColorGrading",
+        "description": "Split toning: a tint for shadows, midtones and highlights."
       },
       "CompleteReport": {
         "properties": {
@@ -4949,6 +5049,156 @@
             "type": "boolean",
             "title": "Lens Correction",
             "default": false
+          },
+          "whites": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Whites",
+            "default": 0.0
+          },
+          "blacks": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Blacks",
+            "default": 0.0
+          },
+          "vibrance": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Vibrance",
+            "default": 0.0
+          },
+          "clarity": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Clarity",
+            "default": 0.0
+          },
+          "texture": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Texture",
+            "default": 0.0
+          },
+          "dehaze": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Dehaze",
+            "default": 0.0
+          },
+          "sharpen_amount": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Sharpen Amount",
+            "default": 0.0
+          },
+          "sharpen_radius": {
+            "type": "number",
+            "maximum": 3.0,
+            "minimum": 0.5,
+            "title": "Sharpen Radius",
+            "default": 1.0
+          },
+          "sharpen_masking": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Sharpen Masking",
+            "default": 0.0
+          },
+          "noise_reduction": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Noise Reduction",
+            "default": 0.0
+          },
+          "color_noise_reduction": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Color Noise Reduction",
+            "default": 0.0
+          },
+          "hsl": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hsl"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tone_curve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToneCurve"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monochrome": {
+            "type": "boolean",
+            "title": "Monochrome",
+            "default": false
+          },
+          "bw_mix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Bands"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color_grading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColorGrading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vignette": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Vignette",
+            "default": 0.0
+          },
+          "vignette_midpoint": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Vignette Midpoint",
+            "default": 50.0
+          },
+          "grain": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Grain",
+            "default": 0.0
+          },
+          "grain_size": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Grain Size",
+            "default": 25.0
           }
         },
         "additionalProperties": false,
@@ -5589,6 +5839,27 @@
         "title": "FileReport",
         "description": "What the worker learned about one original file (no pixels, metadata only)."
       },
+      "GradeZone": {
+        "properties": {
+          "hue": {
+            "type": "number",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "title": "Hue",
+            "default": 0.0
+          },
+          "saturation": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Saturation",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GradeZone"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5637,6 +5908,53 @@
           "version"
         ],
         "title": "HealthResponse"
+      },
+      "Hsl": {
+        "properties": {
+          "hue": {
+            "$ref": "#/components/schemas/Bands",
+            "default": {
+              "red": 0.0,
+              "orange": 0.0,
+              "yellow": 0.0,
+              "green": 0.0,
+              "aqua": 0.0,
+              "blue": 0.0,
+              "purple": 0.0,
+              "magenta": 0.0
+            }
+          },
+          "saturation": {
+            "$ref": "#/components/schemas/Bands",
+            "default": {
+              "red": 0.0,
+              "orange": 0.0,
+              "yellow": 0.0,
+              "green": 0.0,
+              "aqua": 0.0,
+              "blue": 0.0,
+              "purple": 0.0,
+              "magenta": 0.0
+            }
+          },
+          "luminance": {
+            "$ref": "#/components/schemas/Bands",
+            "default": {
+              "red": 0.0,
+              "orange": 0.0,
+              "yellow": 0.0,
+              "green": 0.0,
+              "aqua": 0.0,
+              "blue": 0.0,
+              "purple": 0.0,
+              "magenta": 0.0
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Hsl",
+        "description": "Per-band hue shift (+100 = towards the next band), saturation and luminance."
       },
       "IngestBatch": {
         "properties": {
@@ -7272,6 +7590,102 @@
           "sha256"
         ],
         "title": "ThumbnailStored"
+      },
+      "ToneCurve": {
+        "properties": {
+          "rgb": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Rgb",
+            "default": []
+          },
+          "red": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Red",
+            "default": []
+          },
+          "green": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Green",
+            "default": []
+          },
+          "blue": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "number",
+                  "maximum": 1.0,
+                  "minimum": 0.0
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Blue",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ToneCurve",
+        "description": "Point curves (input, output) on the master RGB and per channel; empty = straight."
       },
       "ValidationError": {
         "properties": {

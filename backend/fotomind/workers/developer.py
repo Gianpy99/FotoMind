@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 
 from fotomind.modules.editing.settings import parse_settings
-from fotomind.modules.imaging.auto import auto_settings
+from fotomind.modules.imaging.auto import auto_settings, read_iso
 from fotomind.modules.imaging.encode import Encoded, encode, encode_jpeg, encode_thumbnail
 from fotomind.modules.imaging.engine import (
     DevelopEngine,
@@ -124,7 +124,8 @@ def _auto_one(
 ) -> bool:
     """Analyse, record the "Auto" version and upload its preview; False if edited meanwhile."""
     raw = path.suffix.lower() in RAW_SUFFIXES
-    recipe = auto_settings(engine.decode(path, PREVIEW_PX), raw=raw)
+    iso = read_iso(path) if raw else None
+    recipe = auto_settings(engine.decode(path, PREVIEW_PX), raw=raw, iso=iso)
     created = api.create_auto_edit(asset_id, recipe.model_dump(mode="json"))
     if created is None:
         return False

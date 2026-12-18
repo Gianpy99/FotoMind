@@ -1368,6 +1368,52 @@ export interface components {
          * @enum {string}
          */
         BackupState: "unknown" | "pending" | "verified" | "failed" | "stale";
+        /**
+         * Bands
+         * @description One -100..100 slider per colour band.
+         */
+        Bands: {
+            /**
+             * Red
+             * @default 0
+             */
+            red: number;
+            /**
+             * Orange
+             * @default 0
+             */
+            orange: number;
+            /**
+             * Yellow
+             * @default 0
+             */
+            yellow: number;
+            /**
+             * Green
+             * @default 0
+             */
+            green: number;
+            /**
+             * Aqua
+             * @default 0
+             */
+            aqua: number;
+            /**
+             * Blue
+             * @default 0
+             */
+            blue: number;
+            /**
+             * Purple
+             * @default 0
+             */
+            purple: number;
+            /**
+             * Magenta
+             * @default 0
+             */
+            magenta: number;
+        };
         /** BulkAssetUpdate */
         BulkAssetUpdate: {
             /** Asset Ids */
@@ -1421,6 +1467,38 @@ export interface components {
              * @default 0
              */
             wait_s: number;
+        };
+        /**
+         * ColorGrading
+         * @description Split toning: a tint for shadows, midtones and highlights.
+         */
+        ColorGrading: {
+            /**
+             * @default {
+             *       "hue": 0,
+             *       "saturation": 0
+             *     }
+             */
+            shadows: components["schemas"]["GradeZone"];
+            /**
+             * @default {
+             *       "hue": 0,
+             *       "saturation": 0
+             *     }
+             */
+            midtones: components["schemas"]["GradeZone"];
+            /**
+             * @default {
+             *       "hue": 0,
+             *       "saturation": 0
+             *     }
+             */
+            highlights: components["schemas"]["GradeZone"];
+            /**
+             * Balance
+             * @default 0
+             */
+            balance: number;
         };
         /** CompleteReport */
         CompleteReport: {
@@ -1561,6 +1639,90 @@ export interface components {
              * @default false
              */
             lens_correction: boolean;
+            /**
+             * Whites
+             * @default 0
+             */
+            whites: number;
+            /**
+             * Blacks
+             * @default 0
+             */
+            blacks: number;
+            /**
+             * Vibrance
+             * @default 0
+             */
+            vibrance: number;
+            /**
+             * Clarity
+             * @default 0
+             */
+            clarity: number;
+            /**
+             * Texture
+             * @default 0
+             */
+            texture: number;
+            /**
+             * Dehaze
+             * @default 0
+             */
+            dehaze: number;
+            /**
+             * Sharpen Amount
+             * @default 0
+             */
+            sharpen_amount: number;
+            /**
+             * Sharpen Radius
+             * @default 1
+             */
+            sharpen_radius: number;
+            /**
+             * Sharpen Masking
+             * @default 0
+             */
+            sharpen_masking: number;
+            /**
+             * Noise Reduction
+             * @default 0
+             */
+            noise_reduction: number;
+            /**
+             * Color Noise Reduction
+             * @default 0
+             */
+            color_noise_reduction: number;
+            hsl?: components["schemas"]["Hsl"] | null;
+            tone_curve?: components["schemas"]["ToneCurve"] | null;
+            /**
+             * Monochrome
+             * @default false
+             */
+            monochrome: boolean;
+            bw_mix?: components["schemas"]["Bands"] | null;
+            color_grading?: components["schemas"]["ColorGrading"] | null;
+            /**
+             * Vignette
+             * @default 0
+             */
+            vignette: number;
+            /**
+             * Vignette Midpoint
+             * @default 50
+             */
+            vignette_midpoint: number;
+            /**
+             * Grain
+             * @default 0
+             */
+            grain: number;
+            /**
+             * Grain Size
+             * @default 25
+             */
+            grain_size: number;
         };
         /** EditExportOut */
         EditExportOut: {
@@ -1788,6 +1950,19 @@ export interface components {
                 [key: string]: string | number | boolean | null;
             };
         };
+        /** GradeZone */
+        GradeZone: {
+            /**
+             * Hue
+             * @default 0
+             */
+            hue: number;
+            /**
+             * Saturation
+             * @default 0
+             */
+            saturation: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1807,6 +1982,51 @@ export interface components {
             status: "ok" | "unavailable";
             /** Version */
             version: string;
+        };
+        /**
+         * Hsl
+         * @description Per-band hue shift (+100 = towards the next band), saturation and luminance.
+         */
+        Hsl: {
+            /**
+             * @default {
+             *       "red": 0,
+             *       "orange": 0,
+             *       "yellow": 0,
+             *       "green": 0,
+             *       "aqua": 0,
+             *       "blue": 0,
+             *       "purple": 0,
+             *       "magenta": 0
+             *     }
+             */
+            hue: components["schemas"]["Bands"];
+            /**
+             * @default {
+             *       "red": 0,
+             *       "orange": 0,
+             *       "yellow": 0,
+             *       "green": 0,
+             *       "aqua": 0,
+             *       "blue": 0,
+             *       "purple": 0,
+             *       "magenta": 0
+             *     }
+             */
+            saturation: components["schemas"]["Bands"];
+            /**
+             * @default {
+             *       "red": 0,
+             *       "orange": 0,
+             *       "yellow": 0,
+             *       "green": 0,
+             *       "aqua": 0,
+             *       "blue": 0,
+             *       "purple": 0,
+             *       "magenta": 0
+             *     }
+             */
+            luminance: components["schemas"]["Bands"];
         };
         /** IngestBatch */
         IngestBatch: {
@@ -2394,6 +2614,44 @@ export interface components {
         ThumbnailStored: {
             /** Sha256 */
             sha256: string;
+        };
+        /**
+         * ToneCurve
+         * @description Point curves (input, output) on the master RGB and per channel; empty = straight.
+         */
+        ToneCurve: {
+            /**
+             * Rgb
+             * @default []
+             */
+            rgb: [
+                number,
+                number
+            ][];
+            /**
+             * Red
+             * @default []
+             */
+            red: [
+                number,
+                number
+            ][];
+            /**
+             * Green
+             * @default []
+             */
+            green: [
+                number,
+                number
+            ][];
+            /**
+             * Blue
+             * @default []
+             */
+            blue: [
+                number,
+                number
+            ][];
         };
         /** ValidationError */
         ValidationError: {
