@@ -6,3 +6,5 @@ exifread>=3.0
 av>=14
 # 16-bit TIFF export and reading RawTherapee output (EPIC 6).
 tifffile>=2024.8
+# Lens profiles (distortion, colour fringing, vignetting) for the LibRaw engine (EPIC 6.9).
+lensfunpy>=1.17

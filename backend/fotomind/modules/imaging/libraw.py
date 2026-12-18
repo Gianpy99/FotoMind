@@ -9,6 +9,7 @@ import numpy as np
 
 from fotomind.modules.editing.settings import DevelopSettings
 from fotomind.modules.imaging.engine import Rendered, RenderRequest, UnsupportedSourceError
+from fotomind.modules.imaging.lens import correct_lens, lensfun_version
 from fotomind.modules.imaging.pipeline import (
     PIPELINE_VERSION,
     develop,
@@ -19,9 +20,8 @@ from fotomind.modules.imaging.pipeline import (
 
 RAW_SUFFIXES = frozenset({".cr2", ".cr3", ".arw", ".nef", ".dng", ".raf", ".orf", ".rw2"})
 IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".tif", ".tiff"})
-LENS_WARNING = "Lens correction needs lens profiles (EPIC 6.9); LibRaw did not apply it."
-
-_CacheKey = tuple[str, int, int, str, int]
+_CacheKey = tuple[str, int, int, str, int, bool]
+_Decoded = tuple[np.ndarray, list[str]]
 
 
 def _detail_needed(settings: DevelopSettings, max_px: int) -> float:
@@ -123,7 +123,7 @@ class LibRawEngine:
 
     def __init__(self, cache_size: int = 2) -> None:
         # Decoded preview-size sources, so slider tweaks do not re-demosaic the RAW each time.
-        self._cache: OrderedDict[_CacheKey, np.ndarray] = OrderedDict()
+        self._cache: OrderedDict[_CacheKey, _Decoded] = OrderedDict()
         self._cache_size = cache_size
         self._lock = threading.Lock()
 
@@ -132,13 +132,16 @@ class LibRawEngine:
             import rawpy
 
             libraw = ".".join(str(p) for p in rawpy.libraw_version)
-            return (
+            version = (
                 f"fotomind-pipeline {PIPELINE_VERSION}; rawpy {rawpy.__version__}; LibRaw {libraw}"
             )
         except ImportError:
-            return f"fotomind-pipeline {PIPELINE_VERSION}"
+            version = f"fotomind-pipeline {PIPELINE_VERSION}"
+        lensfun = lensfun_version()
+        return f"{version}; Lensfun {lensfun}" if lensfun else version
 
-    def _decode(self, request: RenderRequest) -> np.ndarray:
+    def _decode(self, request: RenderRequest) -> _Decoded:
+        """Scene-linear source, lens-corrected when the recipe asks for it (plus warnings)."""
         source, settings, max_px = request.source, request.settings, request.max_px
         suffix = source.suffix.lower()
         if suffix in RAW_SUFFIXES:
@@ -147,17 +150,31 @@ class LibRawEngine:
             decoder = decode_image
         else:
             raise UnsupportedSourceError(f"LibRaw engine cannot develop {source.name}")
+
+        def load() -> _Decoded:
+            linear = decoder(source, settings.white_balance, max_px, settings)
+            if settings.lens_correction:
+                return correct_lens(linear, source)
+            return linear, []
+
         if max_px is None:
-            return decoder(source, settings.white_balance, None, settings)
+            return load()
         stat = source.stat()
         need = round(_detail_needed(settings, max_px))
-        key = (str(source), stat.st_mtime_ns, stat.st_size, settings.white_balance, need)
+        key = (
+            str(source),
+            stat.st_mtime_ns,
+            stat.st_size,
+            settings.white_balance,
+            need,
+            settings.lens_correction,
+        )
         with self._lock:
             cached = self._cache.get(key)
             if cached is not None:
                 self._cache.move_to_end(key)
                 return cached
-        decoded = decoder(source, settings.white_balance, max_px, settings)
+        decoded = load()
         with self._lock:
             self._cache[key] = decoded
             while len(self._cache) > self._cache_size:
@@ -166,16 +183,16 @@ class LibRawEngine:
 
     def decode(self, source: Path, max_px: int | None) -> np.ndarray:
         """Scene-linear pixels with the camera white balance (shares the preview cache)."""
-        return self._decode(RenderRequest(source=source, settings=DevelopSettings(), max_px=max_px))
+        request = RenderRequest(source=source, settings=DevelopSettings(), max_px=max_px)
+        return self._decode(request)[0]
 
     def render(self, request: RenderRequest) -> Rendered:
-        linear = self._decode(request)
+        linear, warnings = self._decode(request)
         scene_referred = request.source.suffix.lower() in RAW_SUFFIXES
         pixels = develop(linear, request.settings, request.max_px, scene_referred=scene_referred)
-        warnings = [LENS_WARNING] if request.settings.lens_correction else []
         return Rendered(
             pixels=pixels,
             engine_id=self.engine_id,
             engine_version=self.version(),
-            warnings=warnings,
+            warnings=list(warnings),
         )

@@ -122,7 +122,13 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
   saturation from spread/chroma; half strength for phone JPEGs), saved as an "Auto" version with
   a preview. Runs from the Library selection bar and on new photos after each scan
   (`AUTO_DEVELOP_ON_IMPORT`); photos that already have edits are skipped.
-- ⬜ 6.9 Lens profiles (Lensfun in the LibRaw pipeline; today only the RawTherapee adapter can apply them)
+- ✅ 6.9 Lens profiles in the LibRaw engine: lensfunpy (Lensfun 0.3.4 database) matched from the
+  EXIF body/lens/focal/aperture; vignetting on linear light, then distortion + colour fringing
+  with auto-scale (no empty corners). Verified on the 6.1 files: Sony FE 24-70 F4 on A7 II
+  (distortion + TCA; geometry matches RawTherapee's Lensfun render, edge correlation 0.99 vs 0.27
+  uncorrected) and Canon EF 50 STM on 100D (vignetting). Lensfun has no vignetting data for the
+  FE 24-70 nor distortion data for the EF 50 STM (same in RawTherapee's database); the render
+  reports what was not available. ~+1 s per preview (cached), ~+4–5 s full size
 - ✅ Develop workspace UI: versions, engine picker, grouped sliders with numeric input and resets,
   before/after (`\`), undo/redo (Ctrl+Z/Ctrl+Y), clickable history, export panel
 

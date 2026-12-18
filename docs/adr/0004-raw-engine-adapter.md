@@ -30,7 +30,11 @@ version changes too.
 - `libraw` (default): rawpy decodes to linear 16-bit sRGB (camera white balance, no auto-bright);
   FotoMind's own NumPy pipeline (`fotomind-pipeline 1`) applies white balance shift, exposure,
   tone, saturation and geometry. The engine version string includes the pipeline, rawpy and
-  LibRaw versions. Lens correction is not available yet (warning returned).
+  LibRaw versions. Lens correction (EPIC 6.9) uses lensfunpy: the profile is matched from EXIF
+  (make, model, lens, focal length, aperture), vignetting is corrected on the linear decode, then
+  distortion and transverse CA through a per-channel bilinear remap with Lensfun auto-scale. The
+  corrected decode is cached with the preview source; the engine version adds the Lensfun version.
+  Missing EXIF, an unknown lens or partial calibration data is reported as a render warning.
   Pipeline 2 (validated on real ARW/CR2 files): highlights are decoded with LibRaw `Clip`
   (`Blend` darkened the image ~1.4 EV and left clipped highlights magenta), and RAW sources get a
   fixed base look (+1.3 EV baseline, extended-Reinhard shoulder mapping sensor clip to white,

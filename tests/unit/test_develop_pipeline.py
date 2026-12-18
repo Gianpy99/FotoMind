@@ -16,7 +16,7 @@ from fotomind.modules.editing.settings import (
 )
 from fotomind.modules.imaging import rawtherapee
 from fotomind.modules.imaging.engine import EngineUnavailableError, RenderRequest
-from fotomind.modules.imaging.libraw import LENS_WARNING, LibRawEngine
+from fotomind.modules.imaging.libraw import LibRawEngine
 from fotomind.modules.imaging.pipeline import apply_tone, develop, raw_base_curve
 
 Image = pytest.importorskip("PIL.Image")
@@ -116,10 +116,55 @@ def test_raw_base_curve_lifts_midtones_and_maps_sensor_clip_to_white() -> None:
     )
 
 
-def test_lens_correction_is_reported_when_unsupported(noise_png) -> None:
-    path, _ = noise_png
-    rendered = LibRawEngine().render(RenderRequest(path, DevelopSettings(lens_correction=True)))
-    assert rendered.warnings == [LENS_WARNING]
+def _tagged_jpeg(
+    path: Path, make: str, model: str, lens: str, focal: float, f_number: float
+) -> Path:
+    """300x200 vertical grey stripes (10 px) with camera/lens EXIF."""
+    from PIL.TiffImagePlugin import IFDRational
+
+    row = np.where((np.arange(300) // 10) % 2, 200, 60).astype(np.uint8)
+    im = Image.fromarray(np.broadcast_to(row[None, :, None], (200, 300, 3)).copy())
+    exif = Image.Exif()
+    exif[271], exif[272] = make, model
+    sub = exif.get_ifd(0x8769)
+    sub[42036], sub[37386], sub[33437] = lens, IFDRational(focal), IFDRational(f_number)
+    im.save(path, quality=95, exif=exif)
+    return path
+
+
+def test_lens_profiles_correct_distortion_and_vignetting(tmp_path: Path) -> None:
+    pytest.importorskip("lensfunpy")
+    engine = LibRawEngine()
+
+    def both(path: Path):  # type: ignore[no-untyped-def]
+        off = engine.render(RenderRequest(path, DevelopSettings()))
+        on = engine.render(RenderRequest(path, DevelopSettings(lens_correction=True)))
+        assert on.pixels.shape == off.pixels.shape and "Lensfun" in on.engine_version
+        return off.pixels, on
+
+    # Sony FE 24-70 at 24 mm: strong barrel distortion, auto-scaled with no empty borders.
+    sony = _tagged_jpeg(tmp_path / "s.jpg", "SONY", "ILCE-7M2", "FE 24-70mm F4 ZA OSS", 24, 4)
+    off, on = both(sony)
+    assert on.warnings == ["Lensfun has no vignetting data for Sony FE 24-70mm f/4 ZA OSS."]
+    assert np.abs(on.pixels - off).max() > 0.2  # stripes near the edges moved
+    assert on.pixels.min() >= off.min() - 0.02  # no black corners
+
+    # Canon EF 50 STM wide open: vignetting only, the corners of the frame get brighter.
+    canon = _tagged_jpeg(tmp_path / "c.jpg", "Canon", "Canon EOS 100D", "EF50mm f/1.8 STM", 50, 1.8)
+    off, on = both(canon)
+    assert "no distortion/colour fringing data" in on.warnings[0]
+    assert on.pixels[:10, :10].mean() > off[:10, :10].mean() + 0.02
+    assert on.pixels[95:105, 145:155].mean() == pytest.approx(off[95:105, 145:155].mean(), abs=0.01)
+
+
+def test_lens_correction_warns_when_no_profile_applies(tmp_path: Path, noise_png) -> None:
+    pytest.importorskip("lensfunpy")
+    engine = LibRawEngine()
+    no_exif = engine.render(RenderRequest(noise_png[0], DevelopSettings(lens_correction=True)))
+    assert "No lens information" in no_exif.warnings[0]
+    unknown = _tagged_jpeg(tmp_path / "odd.jpg", "SONY", "ILCE-7M2", "Mystery 13mm F0.9", 24, 4)
+    rendered = engine.render(RenderRequest(unknown, DevelopSettings(lens_correction=True)))
+    assert "No Lensfun profile for SONY ILCE-7M2 + Mystery 13mm F0.9" in rendered.warnings[0]
 
 
 def test_encoders_embed_srgb_profile() -> None:

@@ -71,7 +71,7 @@ ENGINES: dict[str, EngineInfo] = {
     "libraw": EngineInfo(
         id="libraw",
         label="LibRaw",
-        lens_correction=False,
+        lens_correction=True,
         description="rawpy/LibRaw demosaic + FotoMind tone pipeline (built in).",
     ),
     "rawtherapee": EngineInfo(
