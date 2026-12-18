@@ -814,7 +814,7 @@ describe("AppShell", () => {
     expect(await screen.findByRole("heading", { name: "All media" })).toBeTruthy();
   });
 
-  it("uses the classic develop tools: black & white filter, tone curve and detail", async () => {
+  it("uses the classic develop tools: black & white mixer, colour wheels, tone curve and detail", async () => {
     const addEditStep = vi.fn(makeClient().addEditStep);
     render(<AppShell client={makeClient({ addEditStep })} surface="web" />);
     fireEvent.click(await screen.findByAltText("IMG_1.jpg"));
@@ -825,12 +825,24 @@ describe("AppShell", () => {
     const bw = screen.getByRole("region", { name: "Black & white" });
     fireEvent.click(within(bw).getByRole("button", { name: /Black & white/ }));
     fireEvent.click(within(bw).getByRole("checkbox"));
-    fireEvent.change(within(bw).getByRole("combobox", { name: "Black and white filter" }), {
-      target: { value: "Red filter" },
-    });
+    fireEvent.click(within(bw).getByRole("button", { name: "Red filter" }));
     expect(
-      (within(bw).getByRole("spinbutton", { name: "Red value" }) as HTMLInputElement).value,
-    ).toBe("40");
+      within(bw).getByRole("button", { name: "Red filter" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(within(bw).getByRole("slider", { name: "Red" }).getAttribute("aria-valuenow")).toBe(
+      "40",
+    );
+    fireEvent.keyDown(within(bw).getByRole("slider", { name: "Blue" }), { key: "ArrowUp" });
+    expect(
+      within(bw).getByRole("button", { name: "Red filter" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(within(bw).getByRole("button", { name: "Target on photo" })).toBeTruthy();
+
+    const grading = screen.getByRole("region", { name: "Colour grading" });
+    fireEvent.click(within(grading).getByRole("button", { name: /Colour grading/ }));
+    const shadows = within(grading).getByRole("slider", { name: "Shadows colour" });
+    fireEvent.keyDown(shadows, { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(shadows, { key: "ArrowRight", shiftKey: true });
 
     const curve = screen.getByRole("region", { name: "Tone curve" });
     fireEvent.click(within(curve).getByRole("button", { name: /Tone curve/ }));
@@ -848,7 +860,8 @@ describe("AppShell", () => {
     await waitFor(() => expect(addEditStep).toHaveBeenCalled());
     const settings: DevelopSettings = addEditStep.mock.calls.at(-1)![1];
     expect(settings.monochrome).toBe(true);
-    expect(settings.bw_mix).toMatchObject({ red: 40, blue: -50 });
+    expect(settings.bw_mix).toMatchObject({ red: 40, blue: -49 });
+    expect(settings.color_grading?.shadows).toEqual({ hue: 10, saturation: 10 });
     expect(settings.tone_curve?.rgb).toEqual([
       [0, 0],
       [0.25, 0.2],

@@ -134,6 +134,12 @@ Topology differences from the PRD are covered in [ADR-0001](adr/0001-hybrid-depl
   masked sharpening, post-crop vignette and deterministic film grain. Plain NumPy (no SciPy).
   Recipes that do not use them keep their render keys. Auto develop now uses vibrance and, for
   RAW, light capture sharpening, colour NR and luminance NR scaled by EXIF ISO.
+- ✅ 6.13 Modern develop controls (UI only, same recipes): slim one-row sliders whose tracks show
+  their effect (cold→warm, dark→light…; double-click resets), an 8-fader colour-band mixer for
+  HSL and the black & white mix (drag across faders, keyboard accessible), preset chips for B&W
+  filters, colour wheels for grading (angle = hue, distance = strength) and a targeted
+  adjustment tool: drag up/down on the photo to change the bands of the colour under the
+  pointer (sampled from the original preview, mapped back through crop/straighten/flip/rotate).
 - ✅ 6.9 Lens profiles in the LibRaw engine: lensfunpy (Lensfun 0.3.4 database) matched from the
   EXIF body/lens/focal/aperture; vignetting on linear light, then distortion + colour fringing
   with auto-scale (no empty corners). Verified on the 6.1 files: Sony FE 24-70 F4 on A7 II

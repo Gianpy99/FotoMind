@@ -35,6 +35,15 @@ function zoomView(
   const k = zoom / v.zoom;
   return clamp({ zoom, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, box, img);
 }
+/** A tool that takes over left-button drags on the image (e.g. targeted adjustment). */
+export interface ImageTool {
+  /** Pointer pressed at (u, v): fractions of the displayed image; false = not handled. */
+  start(u: number, v: number): boolean;
+  /** Pointer moved by (dx, dy) screen pixels since ``start``. */
+  drag(dx: number, dy: number): void;
+  end(): void;
+}
+
 type Props = {
   src: string;
   alt: string;
@@ -43,6 +52,7 @@ type Props = {
   /** Changing this (e.g. another asset) returns to the fitted view. */
   resetKey?: string;
   busy?: boolean;
+  tool?: ImageTool | null;
   children?: ReactNode;
 };
 
@@ -57,12 +67,14 @@ export function ZoomableImage({
   className,
   resetKey,
   busy,
+  tool,
   children,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [view, setView] = useState<View>(FIT);
   const [drag, setDrag] = useState<{ x: number; y: number; vx: number; vy: number } | null>(null);
+  const toolDrag = useRef<{ x: number; y: number } | null>(null);
 
   const [shownKey, setShownKey] = useState(resetKey);
   if (shownKey !== resetKey) {
@@ -109,11 +121,26 @@ export function ZoomableImage({
         else zoomAt(oneToOne, e.clientX, e.clientY);
       }}
       onPointerDown={(e) => {
+        if (tool && e.button === 0 && imgRef.current) {
+          const r = imgRef.current.getBoundingClientRect();
+          const u = r.width ? (e.clientX - r.left) / r.width : -1;
+          const v = r.height ? (e.clientY - r.top) / r.height : -1;
+          if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && tool.start(u, v)) {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            toolDrag.current = { x: e.clientX, y: e.clientY };
+          }
+          return;
+        }
         if (!zoomed || e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         setDrag({ x: e.clientX, y: e.clientY, vx: view.x, vy: view.y });
       }}
       onPointerMove={(e) => {
+        if (toolDrag.current && tool) {
+          tool.drag(e.clientX - toolDrag.current.x, e.clientY - toolDrag.current.y);
+          return;
+        }
         if (!drag) return;
         setView((v) =>
           clamp(
@@ -123,8 +150,16 @@ export function ZoomableImage({
           ),
         );
       }}
-      onPointerUp={() => setDrag(null)}
-      onPointerCancel={() => setDrag(null)}
+      onPointerUp={() => {
+        if (toolDrag.current) tool?.end();
+        toolDrag.current = null;
+        setDrag(null);
+      }}
+      onPointerCancel={() => {
+        if (toolDrag.current) tool?.end();
+        toolDrag.current = null;
+        setDrag(null);
+      }}
     >
       <img
         ref={imgRef}
@@ -134,7 +169,7 @@ export function ZoomableImage({
         className={imgClassName}
         style={{
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-          cursor: zoomed ? (drag ? "grabbing" : "grab") : "zoom-in",
+          cursor: tool ? "ns-resize" : zoomed ? (drag ? "grabbing" : "grab") : "zoom-in",
         }}
       />
       {zoomed && (

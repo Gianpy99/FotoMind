@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Copy,
+  Crosshair,
   Download,
   FlipHorizontal2,
   ImageOff,
@@ -28,8 +29,26 @@ import type {
 } from "@fotomind/api-client";
 import { isTyping } from "./AssetInspector";
 import { CurveEditor } from "./CurveEditor";
+import {
+  BAND_NAMES,
+  BandMixer,
+  GradeWheel,
+  Slider,
+  capitalise,
+  type BandName,
+  type BandValues,
+  type SliderSpec,
+} from "./DevelopControls";
 import { errorMessage } from "./format";
-import { ZoomableImage } from "./ZoomableImage";
+import {
+  MIN_TARGET_SATURATION,
+  bandWeights,
+  hueOf,
+  loadPixels,
+  sampleColour,
+  toSourcePoint,
+} from "./targeted";
+import { ZoomableImage, type ImageTool } from "./ZoomableImage";
 
 export interface DevelopViewProps {
   client: FotoMindClient;
@@ -101,27 +120,15 @@ type NumericKey =
   | "grain"
   | "grain_size";
 
-interface SliderSpec {
-  key: string;
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  /** Value of the reset button / double-click (0 unless stated). */
-  neutral?: number;
-  /** Colour chip shown before the label (colour-band sliders). */
-  swatch?: string;
-  format(value: number): string;
-}
-
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
 const plain = (value: number) => String(value);
-const bipolar = (key: string, label: string): SliderSpec => ({
+const bipolar = (key: string, label: string, track?: string): SliderSpec => ({
   key,
   label,
   min: -100,
   max: 100,
   step: 1,
+  track,
   format: signed,
 });
 const amount = (key: string, label: string, neutral = 0): SliderSpec => ({
@@ -134,41 +141,28 @@ const amount = (key: string, label: string, neutral = 0): SliderSpec => ({
   format: plain,
 });
 
+/** Track backgrounds that show what a slider does (left = minimum). */
+const TRACKS = {
+  light: "linear-gradient(90deg, #121212, #ececec)",
+  temperature: "linear-gradient(90deg, #3d7be0, #c9ccd1, #f0b53c)",
+  tint: "linear-gradient(90deg, #3fae5a, #c9ccd1, #d64fb0)",
+  saturation: "linear-gradient(90deg, #8a8a8a, #d9534f, #e8c547, #4caf50, #3d7be0, #9b59b6)",
+  haze: "linear-gradient(90deg, #dfe3e8, #33445a)",
+  balance: "linear-gradient(90deg, #2b3a55, #c9ccd1, #f3e6c8)",
+};
+
 type Bands = NonNullable<DevelopSettings["bw_mix"]>;
-type BandName = keyof Bands;
 type Hsl = NonNullable<DevelopSettings["hsl"]>;
 type ColorGrading = NonNullable<DevelopSettings["color_grading"]>;
 type GradeZoneName = "shadows" | "midtones" | "highlights";
-const BAND_NAMES: BandName[] = [
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "aqua",
-  "blue",
-  "purple",
-  "magenta",
-];
-const BAND_COLOURS: Record<BandName, string> = {
-  red: "#e5484d",
-  orange: "#f76b15",
-  yellow: "#ffc53d",
-  green: "#46a758",
-  aqua: "#12a594",
-  blue: "#3e63dd",
-  purple: "#8e4ec6",
-  magenta: "#d6409f",
-};
-const NEUTRAL_BANDS = Object.fromEntries(BAND_NAMES.map((b) => [b, 0])) as Required<Bands>;
-const bandsOf = (bands: Bands | null | undefined): Required<Bands> => ({
-  ...NEUTRAL_BANDS,
-  ...bands,
-});
+type TargetMode = "bw" | "hsl";
+const NEUTRAL_BANDS = Object.fromEntries(BAND_NAMES.map((b) => [b, 0])) as BandValues;
+const bandsOf = (bands: Bands | null | undefined): BandValues => ({ ...NEUTRAL_BANDS, ...bands });
 const isNeutralBands = (bands: Bands) => BAND_NAMES.every((b) => !bands[b]);
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const clampBand = (v: number) => Math.round(Math.min(100, Math.max(-100, v)));
 
 /** Classic black & white filter looks (per-band mix). */
-const BW_PRESETS: { label: string; mix: Partial<Required<Bands>> }[] = [
+const BW_PRESETS: { label: string; mix: Partial<BandValues> }[] = [
   { label: "Neutral", mix: {} },
   {
     label: "Red filter",
@@ -190,12 +184,12 @@ const BW_PRESETS: { label: string; mix: Partial<Required<Bands>> }[] = [
 ];
 
 const SLIDERS: Record<NumericKey, SliderSpec> = {
-  whites: bipolar("whites", "Whites"),
-  blacks: bipolar("blacks", "Blacks"),
-  vibrance: bipolar("vibrance", "Vibrance"),
+  whites: bipolar("whites", "Whites", TRACKS.light),
+  blacks: bipolar("blacks", "Blacks", TRACKS.light),
+  vibrance: bipolar("vibrance", "Vibrance", TRACKS.saturation),
   clarity: bipolar("clarity", "Clarity"),
   texture: bipolar("texture", "Texture"),
-  dehaze: bipolar("dehaze", "Dehaze"),
+  dehaze: bipolar("dehaze", "Dehaze", TRACKS.haze),
   sharpen_amount: amount("sharpen_amount", "Sharpening"),
   sharpen_radius: {
     key: "sharpen_radius",
@@ -209,13 +203,14 @@ const SLIDERS: Record<NumericKey, SliderSpec> = {
   sharpen_masking: amount("sharpen_masking", "Masking"),
   noise_reduction: amount("noise_reduction", "Luminance noise"),
   color_noise_reduction: amount("color_noise_reduction", "Colour noise"),
-  vignette: bipolar("vignette", "Vignette"),
+  vignette: bipolar("vignette", "Vignette", TRACKS.light),
   vignette_midpoint: amount("vignette_midpoint", "Midpoint", 50),
   grain: amount("grain", "Grain"),
   grain_size: amount("grain_size", "Grain size", 25),
   exposure: {
     key: "exposure",
     label: "Exposure",
+    track: TRACKS.light,
     min: -5,
     max: 5,
     step: 0.05,
@@ -224,25 +219,44 @@ const SLIDERS: Record<NumericKey, SliderSpec> = {
   temperature: {
     key: "temperature",
     label: "Temperature",
+    track: TRACKS.temperature,
     min: -100,
     max: 100,
     step: 1,
     format: signed,
   },
-  tint: { key: "tint", label: "Tint", min: -100, max: 100, step: 1, format: signed },
+  tint: {
+    key: "tint",
+    label: "Tint",
+    track: TRACKS.tint,
+    min: -100,
+    max: 100,
+    step: 1,
+    format: signed,
+  },
   contrast: { key: "contrast", label: "Contrast", min: -100, max: 100, step: 1, format: signed },
   highlights: {
     key: "highlights",
     label: "Highlights",
+    track: TRACKS.light,
     min: -100,
     max: 100,
     step: 1,
     format: signed,
   },
-  shadows: { key: "shadows", label: "Shadows", min: -100, max: 100, step: 1, format: signed },
+  shadows: {
+    key: "shadows",
+    label: "Shadows",
+    track: TRACKS.light,
+    min: -100,
+    max: 100,
+    step: 1,
+    format: signed,
+  },
   saturation: {
     key: "saturation",
     label: "Saturation",
+    track: TRACKS.saturation,
     min: -100,
     max: 100,
     step: 1,
@@ -336,88 +350,6 @@ async function waitForJob(
     current = await client.getJob(job.id);
   }
   return alive() ? current : null;
-}
-
-function Slider({
-  spec,
-  value,
-  disabled,
-  onChange,
-}: {
-  spec: SliderSpec;
-  value: number;
-  disabled?: boolean;
-  onChange(value: number): void;
-}) {
-  const id = `fm-dev-${spec.key}`;
-  const neutral = spec.neutral ?? 0;
-  return (
-    <div className="fm-dev-slider">
-      <div className="fm-dev-slider-head">
-        {spec.swatch && (
-          <span className="fm-dev-swatch" style={{ background: spec.swatch }} aria-hidden="true" />
-        )}
-        <label htmlFor={id} onDoubleClick={() => onChange(neutral)} title="Double-click to reset">
-          {spec.label}
-        </label>
-        <input
-          type="number"
-          className="fm-dev-number fm-num"
-          aria-label={`${spec.label} value`}
-          min={spec.min}
-          max={spec.max}
-          step={spec.step}
-          value={value}
-          disabled={disabled}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) onChange(Math.min(spec.max, Math.max(spec.min, v)));
-          }}
-        />
-        <button
-          type="button"
-          className="fm-icon-btn fm-icon-btn-sm"
-          aria-label={`Reset ${spec.label}`}
-          title={`Reset ${spec.label}`}
-          disabled={disabled || value === neutral}
-          onClick={() => onChange(neutral)}
-        >
-          <RotateCcw aria-hidden="true" />
-        </button>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={spec.min}
-        max={spec.max}
-        step={spec.step}
-        value={value}
-        disabled={disabled}
-        aria-valuetext={spec.format(value)}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-    </div>
-  );
-}
-
-function BandSliders({
-  prefix,
-  bands,
-  onChange,
-}: {
-  prefix: string;
-  bands: Bands | null | undefined;
-  onChange(bands: Required<Bands>): void;
-}) {
-  const values = bandsOf(bands);
-  return BAND_NAMES.map((band) => (
-    <Slider
-      key={band}
-      spec={{ ...bipolar(`${prefix}-${band}`, capitalise(band)), swatch: BAND_COLOURS[band] }}
-      value={values[band]}
-      onChange={(v) => onChange({ ...values, [band]: v })}
-    />
-  ));
 }
 
 function Section({
@@ -547,6 +479,13 @@ function DevelopEditor({
   const [exportSize, setExportSize] = useState<number | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [hslPart, setHslPart] = useState<keyof Hsl>("saturation");
+  const [target, setTarget] = useState<TargetMode | null>(null);
+  const [targetHint, setTargetHint] = useState<string | null>(null);
+  const targetPixels = useRef<{ url: string; data: ImageData | null } | null>(null);
+  const targetDrag = useRef<{
+    weights: Partial<Record<BandName, number>>;
+    start: BandValues;
+  } | null>(null);
 
   const sessionRef = useRef<EditSession | null>(null);
   const draftRef = useRef(draft);
@@ -710,11 +649,24 @@ function DevelopEditor({
         void redo();
       } else if (key === "\\") {
         setShowOriginal((v) => !v);
+      } else if (key === "escape") {
+        setTarget(null);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo]);
+
+  // The targeted tool samples colours from the original preview (what the bands key on).
+  const targetSource = target && asset?.preview_url ? client.url(asset.preview_url) : null;
+  useEffect(() => {
+    if (!targetSource || targetPixels.current?.url === targetSource) return;
+    const entry: { url: string; data: ImageData | null } = { url: targetSource, data: null };
+    targetPixels.current = entry;
+    void loadPixels(targetSource).then((data) => {
+      entry.data = data;
+    });
+  }, [targetSource]);
 
   async function switchTo(id: string) {
     window.clearTimeout(commitTimer.current);
@@ -821,12 +773,12 @@ function DevelopEditor({
       onChange={(v) => change({ [key]: v })}
     />
   );
-  const hsl: Required<Hsl> = {
+  const hsl: Record<keyof Hsl, BandValues> = {
     hue: bandsOf(draft.hsl?.hue),
     saturation: bandsOf(draft.hsl?.saturation),
     luminance: bandsOf(draft.hsl?.luminance),
   };
-  const changeHsl = (part: keyof Hsl, bands: Required<Bands>) => {
+  const changeHsl = (part: keyof Hsl, bands: BandValues) => {
     const next = { ...hsl, [part]: bands };
     const neutral = (["hue", "saturation", "luminance"] as const).every((p) =>
       isNeutralBands(next[p]),
@@ -846,6 +798,76 @@ function DevelopEditor({
       (["shadows", "midtones", "highlights"] as const).every((z) => !next[z].saturation);
     change({ color_grading: neutral ? null : next });
   };
+  const applyTarget = (mode: TargetMode, bands: BandValues) =>
+    mode === "bw"
+      ? change({ bw_mix: isNeutralBands(bands) ? null : bands })
+      : changeHsl(hslPart, bands);
+  const activeTarget = target === "bw" && !draft.monochrome ? null : target;
+  const tool: ImageTool | null =
+    activeTarget && !showOriginal
+      ? {
+          start: (u, v) => {
+            const data = targetPixels.current?.data;
+            if (!data) {
+              setTargetHint("Still loading the photo's colours?");
+              return false;
+            }
+            const [su, sv] = toSourcePoint(u, v, draftRef.current, data.width / data.height);
+            const rgb = sampleColour(data, su, sv);
+            if (!rgb) return false;
+            const { hue, saturation } = hueOf(...rgb);
+            if (saturation < MIN_TARGET_SATURATION) {
+              setTargetHint("No colour there to adjust; try a more colourful spot.");
+              return false;
+            }
+            const weights = bandWeights(hue);
+            const s = draftRef.current;
+            targetDrag.current = {
+              weights,
+              start: activeTarget === "bw" ? bandsOf(s.bw_mix) : bandsOf(s.hsl?.[hslPart]),
+            };
+            const names = Object.entries(weights)
+              .filter(([, w]) => w > 0.15)
+              .map(([b]) => b);
+            setTargetHint(`Adjusting ${names.join(" + ")} ? drag up or down`);
+            return true;
+          },
+          drag: (_dx, dy) => {
+            const d = targetDrag.current;
+            if (!d) return;
+            const next = { ...d.start };
+            for (const [band, w] of Object.entries(d.weights) as [BandName, number][]) {
+              next[band] = clampBand(d.start[band] - dy * 0.5 * w);
+            }
+            applyTarget(activeTarget, next);
+          },
+          end: () => {
+            targetDrag.current = null;
+          },
+        }
+      : null;
+  const targetButton = (mode: TargetMode) => (
+    <div className="fm-dev-target">
+      <button
+        type="button"
+        className={`fm-btn fm-btn-ghost fm-btn-sm${target === mode ? " fm-btn-active" : ""}`}
+        aria-pressed={target === mode}
+        title="Drag up or down on the photo to adjust the colour under the cursor (Esc to stop)"
+        onClick={() => {
+          setTarget(target === mode ? null : mode);
+          setTargetHint(null);
+        }}
+      >
+        <Crosshair aria-hidden="true" />
+        Target on photo
+      </button>
+      {target === mode && (
+        <span className="fm-small fm-muted">
+          {targetHint ?? "Drag up or down on the photo over a colour."}
+        </span>
+      )}
+    </div>
+  );
   const margins = marginsOf(draft);
   const engine = engines.find((e) => e.id === (session?.engine ?? "libraw"));
   const before = asset?.preview_url ?? asset?.thumbnail_url ?? null;
@@ -902,6 +924,7 @@ function DevelopEditor({
         {shown ? (
           <ZoomableImage
             className="fm-dev-canvas"
+            tool={tool}
             src={client.url(shown)}
             alt={showOriginal ? `${asset?.display_name} (original)` : (asset?.display_name ?? "")}
             imgClassName={pending ? "fm-dev-stale" : undefined}
@@ -1051,9 +1074,11 @@ function DevelopEditor({
                 </label>
               ))}
             </div>
-            <BandSliders
-              prefix={`hsl-${hslPart}`}
-              bands={hsl[hslPart]}
+            {targetButton("hsl")}
+            <BandMixer
+              label={`${capitalise(hslPart)} by colour`}
+              mode={hslPart}
+              values={hsl[hslPart]}
               onChange={(b) => changeHsl(hslPart, b)}
             />
           </Section>
@@ -1071,31 +1096,28 @@ function DevelopEditor({
             </label>
             {draft.monochrome && (
               <>
-                <label className="fm-dev-field">
-                  <span>Filter</span>
-                  <select
-                    className="fm-select"
-                    aria-label="Black and white filter"
-                    value=""
-                    onChange={(e) => {
-                      const preset = BW_PRESETS.find((p) => p.label === e.target.value);
-                      if (preset) {
-                        const mix = { ...NEUTRAL_BANDS, ...preset.mix };
-                        change({ bw_mix: isNeutralBands(mix) ? null : mix });
-                      }
-                    }}
-                  >
-                    <option value="">Apply a filter…</option>
-                    {BW_PRESETS.map((p) => (
-                      <option key={p.label} value={p.label}>
+                <div className="fm-chips" role="group" aria-label="Black and white filter">
+                  {BW_PRESETS.map((p) => {
+                    const mix = { ...NEUTRAL_BANDS, ...p.mix };
+                    const on = stableJson(mix) === stableJson(bandsOf(draft.bw_mix));
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        className={`fm-chip${on ? " fm-chip-active" : ""}`}
+                        aria-pressed={on}
+                        onClick={() => change({ bw_mix: isNeutralBands(mix) ? null : mix })}
+                      >
                         {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <BandSliders
-                  prefix="bw"
-                  bands={draft.bw_mix}
+                      </button>
+                    );
+                  })}
+                </div>
+                {targetButton("bw")}
+                <BandMixer
+                  label="Black & white mix"
+                  mode="bw"
+                  values={bandsOf(draft.bw_mix)}
                   onChange={(mix) => change({ bw_mix: isNeutralBands(mix) ? null : mix })}
                 />
               </>
@@ -1103,30 +1125,18 @@ function DevelopEditor({
           </Section>
 
           <Section {...sectionProps("Colour grading")} collapsible>
-            {(["shadows", "midtones", "highlights"] as GradeZoneName[]).map((zone) => (
-              <div key={zone} className="fm-dev-grade">
-                <Slider
-                  spec={{
-                    key: `grade-${zone}-hue`,
-                    label: `${capitalise(zone)} hue`,
-                    min: 0,
-                    max: 360,
-                    step: 1,
-                    swatch: `hsl(${grading[zone].hue} 80% 55%)`,
-                    format: (v) => `${v}°`,
-                  }}
-                  value={grading[zone].hue}
-                  onChange={(v) => changeGrading({ [zone]: { ...grading[zone], hue: v } })}
+            <div className="fm-wheels">
+              {(["shadows", "midtones", "highlights"] as GradeZoneName[]).map((zone) => (
+                <GradeWheel
+                  key={zone}
+                  label={capitalise(zone)}
+                  value={grading[zone]}
+                  onChange={(z) => changeGrading({ [zone]: z })}
                 />
-                <Slider
-                  spec={amount(`grade-${zone}-sat`, `${capitalise(zone)} saturation`)}
-                  value={grading[zone].saturation}
-                  onChange={(v) => changeGrading({ [zone]: { ...grading[zone], saturation: v } })}
-                />
-              </div>
-            ))}
+              ))}
+            </div>
             <Slider
-              spec={bipolar("grade-balance", "Balance")}
+              spec={bipolar("grade-balance", "Balance", TRACKS.balance)}
               value={grading.balance}
               onChange={(v) => changeGrading({ balance: v })}
             />
